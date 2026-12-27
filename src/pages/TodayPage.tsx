@@ -91,6 +91,7 @@ const PREDEFINED_UNFINISHED_REASONS = [
 
 const TaskRow: React.FC<{
   task: BloomTask;
+  number: number;
   onToggle: (id: string, origin: { x: number; y: number }) => void;
   onFocus: (id: string) => void;
   onReflectReason: (task: BloomTask) => void;
@@ -99,6 +100,7 @@ const TaskRow: React.FC<{
 }> = React.memo(
   ({
     task,
+    number,
     onToggle,
     onFocus,
     onReflectReason,
@@ -221,15 +223,17 @@ const TaskRow: React.FC<{
     <motion.div
       ref={rowRef}
       layout
+      role="row"
+      aria-rowindex={number + 1}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={SPRING_GENTLE}
       className={cn(
-        'group relative overflow-hidden rounded-organic-md border px-3 py-2.5 transition-all sm:px-4 sm:py-3.5',
+        'group relative grid grid-cols-[1.5rem_minmax(0,1fr)_2.75rem_3.25rem] items-center gap-x-1.5 border-b border-border-subtle px-2.5 py-3 last:border-b-0 sm:grid-cols-[2.25rem_minmax(0,1fr)_3rem_4rem] sm:gap-x-3 sm:px-4',
         task.completed
-          ? 'border-border-subtle/60 bg-canvas-subtle/45 opacity-75'
-          : 'border-border-subtle bg-canvas-card shadow-bloom-xs hover:border-sage-300/70 hover:shadow-bloom-sm'
+          ? 'bg-canvas-subtle/45 opacity-75'
+          : 'bg-canvas-card'
       )}
     >
       {/* Ripple Micro-animation on Check */}
@@ -248,27 +252,86 @@ const TaskRow: React.FC<{
         ) : null}
       </AnimatePresence>
 
-      <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-3.5">
-        <div className="min-w-0 sm:col-start-1 sm:row-start-1">
-          <p
-            className={cn(
-              'text-sm font-medium leading-snug transition-colors',
-              task.completed ? 'line-through text-ink-400' : 'text-ink-900'
-            )}
-          >
-            {task.title}
-          </p>
+      <div
+        role="cell"
+        className="relative z-10 text-center font-mono text-sm font-medium text-ink-500"
+      >
+        {number}
+      </div>
 
-          {/* Purpose / Why this task matters */}
-          {task.purpose ? (
-            <p className="mt-1 flex items-center gap-1.5 truncate text-xs leading-relaxed text-ink-500 sm:whitespace-normal">
-              <Compass className="h-3 w-3 shrink-0 text-sage-500" aria-hidden="true" />
-              <span className="truncate sm:whitespace-normal">{task.purpose}</span>
-            </p>
-          ) : null}
+      <div role="cell" className="relative z-10 min-w-0">
+        <p
+          className={cn(
+            'line-clamp-2 text-sm font-medium leading-snug transition-colors sm:text-base',
+            task.completed ? 'line-through text-ink-400' : 'text-ink-900'
+          )}
+        >
+          {task.title}
+        </p>
+        {task.purpose ? (
+          <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] leading-snug text-ink-500">
+            <Compass className="h-3 w-3 shrink-0 text-sage-500" aria-hidden="true" />
+            <span className="truncate">{task.purpose}</span>
+          </p>
+        ) : null}
+
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+            <PebbleBadge tone={meta.badge} className="px-2 py-0.5 text-[10px]">
+              <span className={cn('h-1.5 w-1.5 rounded-full', meta.dot)} />
+              {meta.label}
+            </PebbleBadge>
+            <span className="font-mono text-[10px] text-ink-500">{task.durationMin}m</span>
+            {dueDateLabel ? (
+              <span className="text-[10px] text-ink-500">{dueDateLabel}</span>
+            ) : task.timeHint ? (
+              <span className="text-[10px] text-ink-500">{task.timeHint}</span>
+            ) : null}
+            {task.essential && !task.completed ? (
+              <span className="text-[10px] font-medium text-peach-600">Essential</span>
+            ) : null}
+          </div>
+
+          <div className="hidden shrink-0 items-center gap-1 sm:flex">
+            {reminderControl}
+            {!task.completed ? (
+              <button
+                type="button"
+                onClick={() => onFocus(task.id)}
+                title="Focus on this task"
+                aria-label={`Start Focus Mode for ${task.title}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus"
+              >
+                <Timer className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => onDelete(task.id)}
+              title="Release task"
+              aria-label={`Remove ${task.title}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-peach-50 hover:text-peach-600 cursor-pointer bloom-focus sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMoreActionsOpen((open) => !open)}
+            aria-label={`More actions for ${task.title}`}
+            aria-expanded={moreActionsOpen}
+            aria-controls={`task-actions-${task.id}`}
+            title="More task actions"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle bloom-focus sm:hidden"
+          >
+            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="mt-0.5 flex shrink-0 items-center gap-1 sm:col-start-2 sm:row-start-1">
+      </div>
+
+      <div role="cell" className="relative z-10 flex justify-center">
           <motion.button
             type="button"
             whileTap={{ scale: 0.9 }}
@@ -286,6 +349,9 @@ const TaskRow: React.FC<{
           >
             <Check className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
           </motion.button>
+      </div>
+
+      <div role="cell" className="relative z-10 flex justify-center">
           <motion.button
             type="button"
             whileTap={{ scale: 0.9 }}
@@ -303,65 +369,13 @@ const TaskRow: React.FC<{
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </motion.button>
-        </div>
-
-        <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 sm:contents">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 sm:col-start-1 sm:row-start-2 sm:mt-2">
-            <PebbleBadge tone={meta.badge} className="px-2.5 py-0.5 text-[11px]">
-              <span className={cn('h-1.5 w-1.5 rounded-full', meta.dot)} />
-              {meta.label}
-            </PebbleBadge>
-            <span className="font-mono text-[11px] text-ink-400">{task.durationMin}m</span>
-            {dueDateLabel ? (
-              <span className="text-[11px] text-ink-400">· {dueDateLabel}</span>
-            ) : task.timeHint ? (
-              <span className="text-[11px] text-ink-400">· {task.timeHint}</span>
-            ) : null}
-            {task.essential && !task.completed ? (
-              <span className="text-[11px] font-medium text-peach-500">· Essential</span>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setMoreActionsOpen((open) => !open)}
-              aria-label={`More actions for ${task.title}`}
-              aria-expanded={moreActionsOpen}
-              aria-controls={`task-actions-${task.id}`}
-              title="More task actions"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle bloom-focus sm:hidden"
-            >
-              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="hidden shrink-0 items-center gap-1 sm:col-start-3 sm:row-start-1 sm:flex">
-            {reminderControl}
-            {!task.completed ? (
-              <button
-                type="button"
-                onClick={() => onFocus(task.id)}
-                title="Focus on this task"
-                aria-label={`Start Focus Mode for ${task.title}`}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus sm:h-8 sm:w-8"
-              >
-                <Timer className="h-4 w-4" aria-hidden="true" />
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => onDelete(task.id)}
-              title="Release task"
-              aria-label={`Remove ${task.title}`}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-peach-50 hover:text-peach-600 cursor-pointer bloom-focus sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+      </div>
 
         {moreActionsOpen ? (
           <div
             id={`task-actions-${task.id}`}
-            className="col-span-2 flex items-center justify-end gap-1 border-t border-border-subtle pt-2 sm:hidden"
+            role="cell"
+            className="relative z-10 col-span-4 flex items-center justify-end gap-1 border-t border-border-subtle pt-2 sm:hidden"
           >
             {reminderControl}
             {!task.completed ? (
@@ -386,7 +400,6 @@ const TaskRow: React.FC<{
             </button>
           </div>
         ) : null}
-      </div>
     </motion.div>
   );
 });
@@ -1262,28 +1275,46 @@ export const TodayPage: React.FC = () => {
             </form>
 
             {/* Animated Task List */}
-            <div className="space-y-2.5">
-              <AnimatePresence mode="popLayout" initial={false}>
-                {filteredTasks.length > 0 ? (
-                  filteredTasks.map((task) => (
+            {filteredTasks.length > 0 ? (
+              <div
+                role="table"
+                aria-label="Today's tasks"
+                className="overflow-hidden rounded-organic-md border border-border-subtle bg-canvas-card"
+              >
+                <div
+                  role="row"
+                  className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.75rem_3.25rem] items-center gap-x-1.5 border-b border-border-subtle bg-canvas-subtle/70 px-2.5 py-2 text-[10px] font-medium uppercase tracking-wide text-ink-500 sm:grid-cols-[2.25rem_minmax(0,1fr)_3rem_4rem] sm:gap-x-3 sm:px-4 sm:text-xs"
+                >
+                  <span role="columnheader">No.</span>
+                  <span role="columnheader">Task</span>
+                  <span role="columnheader" className="text-center">
+                    Done
+                  </span>
+                  <span role="columnheader" className="text-center leading-tight">
+                    Not<br className="sm:hidden" /> done
+                  </span>
+                </div>
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {filteredTasks.map((task, index) => (
                     <TaskRow
                       key={task.id}
                       task={task}
+                      number={index + 1}
                       onToggle={toggleTask}
                       onFocus={handleStartFocus}
                       onReflectReason={handleOpenReflection}
                       onSetReminder={handleSetTaskReminder}
                       onDelete={deleteTask}
                     />
-                  ))
-                ) : (
-                  <EmptySanctuary
-                    title="Quiet clearing"
-                    description="Nothing demands your energy in this filter right now. Enjoy the stillness or plant a purposeful step."
-                  />
-                )}
-              </AnimatePresence>
-            </div>
+                  ))}
+                </AnimatePresence>
+              </div>
+            ) : (
+              <EmptySanctuary
+                title="Quiet clearing"
+                description="Nothing demands your energy in this filter right now. Enjoy the stillness or plant a purposeful step."
+              />
+            )}
           </OrganicCard>
         </div>
 
