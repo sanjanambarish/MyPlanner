@@ -7,6 +7,7 @@ import { NavigationShell } from '@/components/shell/NavigationShell';
 import { CommandPalette } from '@/components/shell/CommandPalette';
 import { ThemeBackdropCanvas, ThemeWardrobeModal } from '@/components/shell/ThemeWardrobeModal';
 import { NotificationSyncBridge } from '@/components/shell/NotificationSyncBridge';
+import { AuthGate } from '@/components/shell/AuthGate';
 import { CloudSyncModal } from '@/components/shell/CloudSyncModal';
 import { ToastAndParticles } from '@/components/ui/ToastAndParticles';
 import { BloomCompanion } from '@/components/companion/BloomCompanion';
@@ -55,7 +56,7 @@ const SanctuaryFallback: React.FC = () => (
   </div>
 );
 
-export const App: React.FC = () => {
+const AppContent: React.FC = () => {
   const activeRoute = useBloomStore((s) => s.activeRoute);
   const theme = useBloomStore((s) => s.theme);
   const highContrast = useBloomStore((s) => s.highContrast);
@@ -126,5 +127,11 @@ export const App: React.FC = () => {
     </>
   );
 };
+
+export const App: React.FC = () => (
+  <AuthGate>
+    <AppContent />
+  </AuthGate>
+);
 
 export default App;

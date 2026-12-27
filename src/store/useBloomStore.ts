@@ -322,6 +322,8 @@ interface BloomState {
   // Actions
   setRoute: (route: BloomRoute) => void;
   setGoalsSubTab: (tab: 'goals' | 'roots') => void;
+  setUserName: (name: string) => void;
+  resetAccountData: () => void;
   setTheme: (theme: ThemeId) => void;
   toggleTheme: () => void;
   setWallpaperId: (wallpaperId: string) => void;
@@ -1258,6 +1260,37 @@ export const useBloomStore = create<BloomState>()(
 
       setRoute: (route) => set({ activeRoute: route }),
       setGoalsSubTab: (goalsSubTab) => set({ goalsSubTab }),
+      setUserName: (userName) => set({ userName }),
+      resetAccountData: () =>
+        set((state) => ({
+          ...state,
+          ...EMPTY_USER_DATA,
+          waterGoalMl: 2250,
+          stepsGoal: 8500,
+          sleepGoalHours: 8,
+          exerciseGoalMin: 45,
+          morningReminderTime: '07:30',
+          notificationsGranted: false,
+          backgroundPushConnected: false,
+          theme: 'capybara',
+          wallpaperId: 'capy-heart-gingham',
+          wallpaperOpacity: 44,
+          cornerStickersEnabled: true,
+          themeStudioOpen: false,
+          highContrast: false,
+          soundEnabled: true,
+          activeRoute: 'today',
+          goalsSubTab: 'goals',
+          companionOpen: false,
+          commandOpen: false,
+          cloudModalOpen: false,
+          cloudUserId: null,
+          cloudUserEmail: null,
+          cloudSyncStatus: 'offline',
+          cloudLastSyncedAt: null,
+          xpFlights: [],
+          toasts: [],
+        })),
       setTheme: (theme) => {
         const def = THEME_REGISTRY[theme];
         const defaultWp = def.wallpapers[0]?.id ?? 'none';
@@ -1540,20 +1573,12 @@ export const useBloomStore = create<BloomState>()(
           ),
         })),
 
-      awardXp: (amount, origin, message) => {
-        const flightId = `xp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const startX = origin?.x ?? (typeof window !== 'undefined' ? window.innerWidth / 2 : 400);
-        const startY = origin?.y ?? (typeof window !== 'undefined' ? window.innerHeight / 2 : 300);
-
-        set((state) => ({
-          xp: state.xp + amount,
-          xpFlights: [...state.xpFlights, { id: flightId, amount, startX, startY }],
-        }));
+      awardXp: (amount, _origin, message) => {
+        set((state) => ({ xp: state.xp + amount }));
 
         if (message) {
           get().pushToast({
             title: message,
-            subtitle: `+${amount} Bloom XP nourished your grove`,
             tone: 'sage',
           });
         }

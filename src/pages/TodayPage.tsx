@@ -20,7 +20,6 @@ import {
   Compass,
   Download,
   Droplets,
-  Feather,
   FileSpreadsheet,
   FileText,
   Flame,
@@ -59,9 +58,6 @@ import {
   DialogTitle,
 } from '@/components/ui/Dialog';
 import { EmptySanctuary, Input, PebbleBadge, Textarea } from '@/components/ui/Inputs';
-import { AvocadoPitCheckIcon } from '@/components/shell/AvocadoStationeryArt';
-import { CapybaraYuzuCheckIcon } from '@/components/shell/CapybaraStationeryArt';
-import { type ThemeId } from '@/lib/themes';
 
 const CATEGORY_META: Record<
   CategoryTone,
@@ -94,7 +90,6 @@ const PREDEFINED_UNFINISHED_REASONS = [
 
 const TaskRow: React.FC<{
   task: BloomTask;
-  activeTheme?: ThemeId;
   onToggle: (id: string, origin: { x: number; y: number }) => void;
   onFocus: (id: string) => void;
   onReflectReason: (task: BloomTask) => void;
@@ -103,7 +98,6 @@ const TaskRow: React.FC<{
 }> = React.memo(
   ({
     task,
-    activeTheme = 'avocado',
     onToggle,
     onFocus,
     onReflectReason,
@@ -111,7 +105,9 @@ const TaskRow: React.FC<{
     onDelete,
   }) => {
     const [rippleKey, setRippleKey] = React.useState<number | null>(null);
+    const [ripplePosition, setRipplePosition] = React.useState({ x: 0, y: 0 });
     const [editingAlarm, setEditingAlarm] = React.useState(false);
+    const rowRef = React.useRef<HTMLDivElement>(null);
     const meta = CATEGORY_META[task.category];
     const dueDate = task.dueDate ? parseISO(task.dueDate) : null;
     const dueDateLabel = dueDate
@@ -122,10 +118,23 @@ const TaskRow: React.FC<{
         : task.dueDate
       : null;
 
-  const handleCheck = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleStatusChange = (completed: boolean, e: React.MouseEvent<HTMLButtonElement>) => {
+    if (task.completed === completed) {
+      if (!completed) onReflectReason(task);
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
-    if (!task.completed) {
+    if (completed) {
+      const rowRect = rowRef.current?.getBoundingClientRect();
+      if (rowRect) {
+        setRipplePosition({
+          x: rect.left + rect.width / 2 - rowRect.left,
+          y: rect.top + rect.height / 2 - rowRect.top,
+        });
+      }
       setRippleKey(Date.now());
+    } else {
+      onReflectReason(task);
     }
     onToggle(task.id, {
       x: rect.left + rect.width / 2,
@@ -135,6 +144,7 @@ const TaskRow: React.FC<{
 
   return (
     <motion.div
+      ref={rowRef}
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
@@ -157,46 +167,13 @@ const TaskRow: React.FC<{
             exit={{ opacity: 0 }}
             transition={{ duration: 0.65, ease: 'easeOut' }}
             onAnimationComplete={() => setRippleKey(null)}
-            className="pointer-events-none absolute left-6 top-1/2 h-8 w-8 -translate-y-1/2 rounded-full bg-sage-300/50"
+            style={{ left: ripplePosition.x, top: ripplePosition.y }}
+            className="pointer-events-none absolute h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sage-300/50"
           />
         ) : null}
       </AnimatePresence>
 
       <div className="relative z-10 flex items-start gap-3.5">
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.85 }}
-          transition={SPRING_TACTILE}
-          onClick={handleCheck}
-          aria-label={task.completed ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
-          aria-pressed={task.completed}
-          className={cn(
-            'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer bloom-focus overflow-hidden',
-            task.completed
-              ? activeTheme === 'avocado'
-                ? 'border-sage-600 bg-sage-200'
-                : activeTheme === 'capybara'
-                ? 'border-peach-500 bg-amber-100'
-                : 'border-sage-500 bg-sage-500 text-white'
-              : 'border-border-strong bg-canvas-subtle/60 hover:border-sage-500'
-          )}
-        >
-          <motion.span
-            initial={false}
-            animate={{ scale: task.completed ? 1 : 0 }}
-            transition={SPRING_TACTILE}
-            className="flex items-center justify-center w-full h-full"
-          >
-            {activeTheme === 'avocado' ? (
-              <AvocadoPitCheckIcon className="h-5 w-5" />
-            ) : activeTheme === 'capybara' ? (
-              <CapybaraYuzuCheckIcon className="h-5 w-5" />
-            ) : (
-              <Check className="h-3.5 w-3.5 stroke-[2.8]" />
-            )}
-          </motion.span>
-        </motion.button>
-
         <div className="min-w-0 flex-1">
           <p
             className={cn(
@@ -292,29 +269,47 @@ const TaskRow: React.FC<{
               )
             ) : null}
 
-            {/* Unfinished End-of-Day Reflection Trigger or Recorded Reason Pill */}
-            {!task.completed ? (
-              <button
-                type="button"
-                onClick={() => onReflectReason(task)}
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer bloom-focus',
-                  task.unfinishedReason
-                    ? 'border-amber-400/50 bg-amber-50 text-amber-500'
-                    : 'border-border-subtle bg-canvas-subtle/70 text-ink-500 hover:border-peach-300 hover:bg-peach-50/70 hover:text-peach-600'
-                )}
-              >
-                <Feather className="h-2.5 w-2.5 shrink-0" />
-                {task.unfinishedReason ? `Reason: ${task.unfinishedReason}` : 'Why unfinished?'}
-              </button>
-            ) : null}
           </div>
         </div>
 
+        <div className="mt-0.5 flex shrink-0 items-center gap-1">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            transition={SPRING_TACTILE}
+            onClick={(event) => handleStatusChange(true, event)}
+            aria-label={`Mark "${task.title}" done`}
+            aria-pressed={task.completed}
+            title="Done"
+            className={cn(
+              'flex h-11 w-11 items-center justify-center rounded-full border transition-colors cursor-pointer bloom-focus',
+              task.completed
+                ? 'border-sage-500 bg-sage-100 text-sage-700'
+                : 'border-border-strong bg-canvas-subtle/60 text-ink-500 hover:border-sage-500 hover:text-sage-700'
+            )}
+          >
+            <Check className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
+          </motion.button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            transition={SPRING_TACTILE}
+            onClick={(event) => handleStatusChange(false, event)}
+            aria-label={`Mark "${task.title}" not done and add a reflection`}
+            aria-pressed={!task.completed}
+            title="Not done — add reflection"
+            className={cn(
+              'flex h-11 w-11 items-center justify-center rounded-full border transition-colors cursor-pointer bloom-focus',
+              !task.completed
+                ? 'border-peach-300 bg-peach-50 text-peach-600'
+                : 'border-border-strong bg-canvas-subtle/60 text-ink-500 hover:border-peach-300 hover:text-peach-600'
+            )}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </motion.button>
+        </div>
+
         <div className="flex items-center gap-1 shrink-0">
-          <span className="hidden sm:inline-flex rounded-full bg-sage-50 px-2 py-0.5 font-mono text-[10px] font-medium text-sage-600">
-            +{task.xp} XP
-          </span>
           {!task.completed ? (
             <button
               type="button"
@@ -771,7 +766,7 @@ export const TodayPage: React.FC = () => {
       {/* Quiet Companion Whisper Bar */}
       <OrganicCard
         noPadding
-        className="border-sage-200/80 bg-gradient-to-r from-sage-50/90 via-canvas-card to-peach-50/65 px-5 py-3.5"
+        className="hidden sm:block border-sage-200/80 bg-gradient-to-r from-sage-50/90 via-canvas-card to-peach-50/65 px-5 py-3.5"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
@@ -914,7 +909,7 @@ export const TodayPage: React.FC = () => {
           </OrganicCard>
 
           {/* Quick Health & Self-Care Pulse Card */}
-          <OrganicCard className="space-y-4">
+          <OrganicCard className="hidden sm:block space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-serif text-lg font-medium text-ink-900">Body & Care</h2>
@@ -1165,7 +1160,6 @@ export const TodayPage: React.FC = () => {
                     <TaskRow
                       key={task.id}
                       task={task}
-                      activeTheme={theme}
                       onToggle={toggleTask}
                       onFocus={handleStartFocus}
                       onReflectReason={handleOpenReflection}
@@ -1187,7 +1181,7 @@ export const TodayPage: React.FC = () => {
         {/* RIGHT WING (3 cols): What Comes Next + Manageable Daily Roots */}
         <div className="lg:col-span-3 lg:order-3 space-y-6">
           {/* Today's Flowing Schedule */}
-          <OrganicCard className="space-y-4">
+          <OrganicCard className="hidden sm:block space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-serif text-lg font-medium text-ink-900">What Comes Next</h2>

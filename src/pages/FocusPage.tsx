@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
   CloudRain,
+  Coffee,
   Flame,
   Maximize2,
   Minimize2,
@@ -58,47 +59,109 @@ export const FocusPage: React.FC = () => {
   const [secondsLeft, setSecondsLeft] = React.useState(25 * 60);
   const [isRunning, setIsRunning] = React.useState(false);
   const [immersiveStage, setImmersiveStage] = React.useState(false);
+  const [phase, setPhase] = React.useState<'focus' | 'break'>('focus');
+  const [breakEnabled, setBreakEnabled] = React.useState(false);
+  const [breakAfterMinutes, setBreakAfterMinutes] = React.useState(20);
+  const [breakMinutes, setBreakMinutes] = React.useState(5);
+  const [breakUsed, setBreakUsed] = React.useState(false);
   const [ambientPreset, setAmbientPreset] = React.useState<AmbientPreset>('rain');
   const [ambientVolume, setAmbientVolume] = React.useState(45);
+  const [previewingPreset, setPreviewingPreset] = React.useState<AmbientPreset | null>(null);
+  const [customMinutes, setCustomMinutes] = React.useState('');
   const [justCompleted, setJustCompleted] = React.useState(false);
+  const previewTimerRef = React.useRef<number | null>(null);
 
   const openTasks = tasks.filter((task) => !task.completed && (!task.dueDate || task.dueDate <= todayISO));
   const activeTask = tasks.find((task) => task.id === focusTaskId) ?? openTasks[0] ?? null;
 
-  // Countdown tick
   React.useEffect(() => {
     if (!isRunning) return;
     const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(timer);
-          setIsRunning(false);
-          setImmersiveStage(false);
-          soundscape.stopAmbient();
-          setJustCompleted(true);
-          completeFocusSession(selectedMinutes);
-          return selectedMinutes * 60;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [isRunning, selectedMinutes, completeFocusSession]);
+  }, [isRunning]);
+
+  React.useEffect(() => {
+    if (!isRunning || secondsLeft !== 0) return;
+
+    if (phase === 'focus' && breakEnabled && !breakUsed) {
+      setPhase('break');
+      setBreakUsed(true);
+      setSecondsLeft(breakMinutes * 60);
+      soundscape.stopAmbient();
+      setPreviewingPreset(null);
+      return;
+    }
+
+    if (phase === 'break') {
+      setPhase('focus');
+      setSecondsLeft((selectedMinutes - breakAfterMinutes) * 60);
+      if (soundEnabled) soundscape.startAmbient(ambientPreset, ambientVolume / 100);
+      return;
+    }
+
+    setIsRunning(false);
+    setImmersiveStage(false);
+    soundscape.stopAmbient();
+    setJustCompleted(true);
+    setPhase('focus');
+    setBreakUsed(false);
+    setSecondsLeft(selectedMinutes * 60);
+    completeFocusSession(selectedMinutes);
+  }, [
+    ambientPreset,
+    ambientVolume,
+    breakAfterMinutes,
+    breakEnabled,
+    breakMinutes,
+    breakUsed,
+    completeFocusSession,
+    isRunning,
+    phase,
+    secondsLeft,
+    selectedMinutes,
+    soundEnabled,
+  ]);
+
+  React.useEffect(() => {
+    if (!isRunning && phase === 'focus' && !breakUsed) {
+      setSecondsLeft(breakEnabled ? breakAfterMinutes * 60 : selectedMinutes * 60);
+    }
+  }, [breakAfterMinutes, breakEnabled, breakUsed, isRunning, phase, selectedMinutes]);
+
+  const clearPreviewTimer = React.useCallback(() => {
+    if (previewTimerRef.current !== null) {
+      window.clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+  }, []);
 
   // Cleanup soundscape on unmount
   React.useEffect(() => {
     return () => {
+      clearPreviewTimer();
       soundscape.stopAmbient();
     };
-  }, []);
+  }, [clearPreviewTimer]);
+
+  React.useEffect(() => {
+    if (!soundEnabled) {
+      clearPreviewTimer();
+      setPreviewingPreset(null);
+      soundscape.stopAmbient();
+    }
+  }, [clearPreviewTimer, soundEnabled]);
 
   const handleToggleRun = () => {
     setJustCompleted(false);
     if (!isRunning) {
+      clearPreviewTimer();
+      setPreviewingPreset(null);
       setIsRunning(true);
       setImmersiveStage(true);
-      if (soundEnabled) {
+      if (soundEnabled && phase === 'focus') {
         soundscape.startAmbient(ambientPreset, ambientVolume / 100);
       }
     } else {
@@ -111,12 +174,23 @@ export const FocusPage: React.FC = () => {
     setIsRunning(false);
     setImmersiveStage(false);
     setJustCompleted(false);
+    setPhase('focus');
+    setBreakUsed(false);
+    clearPreviewTimer();
+    setPreviewingPreset(null);
     soundscape.stopAmbient();
     setSecondsLeft(selectedMinutes * 60);
   };
 
   const handlePresetDuration = (mins: number) => {
     setIsRunning(false);
+    setImmersiveStage(false);
+    setPhase('focus');
+    setBreakUsed(false);
+    if (mins < 2) setBreakEnabled(false);
+    setBreakAfterMinutes((current) => Math.min(current, Math.max(1, mins - 1)));
+    clearPreviewTimer();
+    setPreviewingPreset(null);
     soundscape.stopAmbient();
     setSelectedMinutes(mins);
     setSecondsLeft(mins * 60);
@@ -124,14 +198,45 @@ export const FocusPage: React.FC = () => {
   };
 
   const handleSelectAmbient = (preset: AmbientPreset) => {
+    clearPreviewTimer();
+    setPreviewingPreset(null);
     setAmbientPreset(preset);
-    if (isRunning && soundEnabled) {
+    if (!soundEnabled) return;
+    if (isRunning && phase === 'focus') {
       soundscape.startAmbient(preset, ambientVolume / 100);
+      return;
     }
+    soundscape.startAmbient(preset, ambientVolume / 100);
+    setPreviewingPreset(preset);
+    previewTimerRef.current = window.setTimeout(() => {
+      soundscape.stopAmbient();
+      setPreviewingPreset(null);
+      previewTimerRef.current = null;
+    }, 8000);
   };
 
-  const totalSeconds = selectedMinutes * 60;
-  const elapsedPercent = ((totalSeconds - secondsLeft) / totalSeconds) * 100;
+  const handleCustomDuration = () => {
+    const minutes = Number(customMinutes);
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) return;
+    handlePresetDuration(minutes);
+    setCustomMinutes('');
+  };
+
+  const totalSeconds =
+    phase === 'break'
+      ? breakMinutes * 60
+      : breakEnabled && !breakUsed
+      ? breakAfterMinutes * 60
+      : breakEnabled
+      ? (selectedMinutes - breakAfterMinutes) * 60
+      : selectedMinutes * 60;
+  const elapsedPercent = Math.max(
+    0,
+    Math.min(100, ((totalSeconds - secondsLeft) / Math.max(1, totalSeconds)) * 100)
+  );
+  const customMinutesValue = Number(customMinutes);
+  const customMinutesValid =
+    Number.isInteger(customMinutesValue) && customMinutesValue >= 5 && customMinutesValue <= 240;
   const displayMinutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const displaySeconds = String(secondsLeft % 60).padStart(2, '0');
 
@@ -162,13 +267,21 @@ export const FocusPage: React.FC = () => {
 
             <div className="relative z-10 flex max-w-xl w-full flex-col items-center text-center space-y-7">
               <PebbleBadge tone="sage" className="px-4 py-1.5">
-                <Sparkles className="h-3.5 w-3.5" /> Quiet Immersion · Notifications Silenced
+                {phase === 'break' ? (
+                  <>
+                    <Coffee className="h-3.5 w-3.5" /> Restorative Break
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" /> Quiet Immersion · Notifications Silenced
+                  </>
+                )}
               </PebbleBadge>
 
               {activeTask ? (
                 <div className="space-y-1">
                   <p className="text-xs font-mono uppercase tracking-widest text-ink-400">
-                    Tending to
+                    {phase === 'break' ? 'Taking a moment away from' : 'Tending to'}
                   </p>
                   <h2 className="font-serif text-2xl sm:text-3xl font-medium text-ink-900">
                     {activeTask.title}
@@ -185,11 +298,13 @@ export const FocusPage: React.FC = () => {
                 showAura
                 ariaLabel="Focus timer progress"
               >
-                <span className="font-mono text-5xl sm:text-6xl font-medium tracking-tight text-ink-900">
+                <span className="font-mono text-5xl font-medium tracking-tight text-ink-900 sm:text-6xl">
                   {displayMinutes}:{displaySeconds}
                 </span>
                 <span className="mt-2 text-xs text-ink-500">
-                  {AMBIENT_PRESETS.find((p) => p.id === ambientPreset)?.label}
+                  {phase === 'break'
+                    ? 'Let your mind rest before the next stretch'
+                    : AMBIENT_PRESETS.find((p) => p.id === ambientPreset)?.label}
                 </span>
               </ProgressRing>
 
@@ -197,21 +312,40 @@ export const FocusPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Button variant="primary" size="lg" onClick={handleToggleRun}>
                   {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                  {isRunning ? 'Pause Breath' : 'Resume'}
+                  {isRunning ? (phase === 'break' ? 'Pause Break' : 'Pause Focus') : 'Resume'}
                 </Button>
-                <Button
-                  variant="soft"
-                  size="lg"
-                  onClick={() => {
-                    setIsRunning(false);
-                    setImmersiveStage(false);
-                    soundscape.stopAmbient();
-                    setJustCompleted(true);
-                    completeFocusSession(selectedMinutes);
-                  }}
-                >
-                  <CheckCircle2 className="h-4 w-4 text-sage-600" /> Complete Early
-                </Button>
+                {phase === 'break' ? (
+                  <Button
+                    variant="soft"
+                    size="lg"
+                    onClick={() => {
+                      setPhase('focus');
+                      setSecondsLeft((selectedMinutes - breakAfterMinutes) * 60);
+                      if (soundEnabled) {
+                        soundscape.startAmbient(ambientPreset, ambientVolume / 100);
+                      }
+                    }}
+                  >
+                    <Play className="h-4 w-4 text-sage-600" /> Skip Break
+                  </Button>
+                ) : (
+                  <Button
+                    variant="soft"
+                    size="lg"
+                    onClick={() => {
+                      setIsRunning(false);
+                      setImmersiveStage(false);
+                      soundscape.stopAmbient();
+                      setJustCompleted(true);
+                      setPhase('focus');
+                      setBreakUsed(false);
+                      setSecondsLeft(selectedMinutes * 60);
+                      completeFocusSession(selectedMinutes);
+                    }}
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-sage-600" /> Complete Early
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -306,20 +440,30 @@ export const FocusPage: React.FC = () => {
               ariaLabel="Focus session timer"
             >
               <span className="text-[11px] font-mono uppercase tracking-widest text-ink-400">
-                {isRunning ? 'Immersed' : 'Ready'}
+                {phase === 'break' ? 'On break' : isRunning ? 'Immersed' : 'Ready'}
               </span>
               <span className="mt-1 font-mono text-5xl font-semibold text-ink-900">
                 {displayMinutes}:{displaySeconds}
               </span>
               <span className="mt-1.5 text-xs text-ink-500">
-                {isRunning ? 'Breathing steadily' : 'One gentle thing at a time'}
+                {phase === 'break'
+                  ? 'Rest your eyes and shoulders'
+                  : isRunning
+                  ? 'Breathing steadily'
+                  : 'One gentle thing at a time'}
               </span>
             </ProgressRing>
 
             <div className="mt-7 flex items-center gap-3">
               <Button variant="primary" size="lg" onClick={handleToggleRun}>
                 {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                {isRunning ? 'Pause Focus' : 'Begin Focus Sanctuary'}
+                {isRunning
+                  ? phase === 'break'
+                    ? 'Pause Break'
+                    : 'Pause Focus'
+                  : phase === 'break'
+                  ? 'Resume Break'
+                  : 'Begin Focus Sanctuary'}
               </Button>
               <Button variant="soft" size="icon" onClick={handleReset} aria-label="Reset timer">
                 <RotateCcw className="h-4 w-4" />
@@ -334,6 +478,108 @@ export const FocusPage: React.FC = () => {
                   <Maximize2 className="h-4 w-4" />
                 </Button>
               ) : null}
+            </div>
+
+            <div className="mt-6 w-full max-w-md space-y-4 rounded-organic-md border border-border-subtle bg-canvas-subtle/65 p-4 text-left">
+              <div>
+                <label
+                  htmlFor="custom-focus-minutes"
+                  className="mb-1.5 block text-xs font-medium text-ink-700"
+                >
+                  Custom focus length (5–240 minutes)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="custom-focus-minutes"
+                    type="number"
+                    inputMode="numeric"
+                    min={5}
+                    max={240}
+                    value={customMinutes}
+                    disabled={isRunning}
+                    onChange={(event) => setCustomMinutes(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        handleCustomDuration();
+                      }
+                    }}
+                    className="h-11 min-w-0 flex-1 rounded-organic-md border border-border-subtle bg-canvas-card px-3 text-base text-ink-900 focus:border-sage-500 focus:outline-none disabled:opacity-60"
+                    placeholder="Minutes"
+                  />
+                  <Button
+                    type="button"
+                    variant="soft"
+                    disabled={isRunning || !customMinutesValid}
+                    onClick={handleCustomDuration}
+                  >
+                    Set length
+                  </Button>
+                </div>
+                {customMinutes && !customMinutesValid ? (
+                  <p className="mt-1.5 text-xs text-peach-600" role="status">
+                    Choose a whole number from 5 to 240.
+                  </p>
+                ) : null}
+              </div>
+              <fieldset disabled={isRunning || phase === 'break'} className="space-y-3">
+                <label className="flex min-h-11 items-center gap-2 text-sm text-ink-700">
+                  <input
+                    type="checkbox"
+                    checked={breakEnabled}
+                    disabled={selectedMinutes < 2}
+                    onChange={(event) => setBreakEnabled(event.target.checked)}
+                    className="h-4 w-4 accent-sage-600"
+                  />
+                  Add one break during this focus session
+                </label>
+                {breakEnabled ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="focus-before-break"
+                        className="mb-1.5 block text-xs font-medium text-ink-700"
+                      >
+                        Focus before break (min)
+                      </label>
+                      <input
+                        id="focus-before-break"
+                        type="number"
+                        min={1}
+                        max={selectedMinutes - 1}
+                        value={breakAfterMinutes}
+                        onChange={(event) => {
+                          const next = Number(event.target.value);
+                          if (Number.isInteger(next)) {
+                            setBreakAfterMinutes(Math.min(selectedMinutes - 1, Math.max(1, next)));
+                          }
+                        }}
+                        className="h-11 w-full rounded-organic-md border border-border-subtle bg-canvas-card px-3 text-base text-ink-900 focus:border-sage-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="break-length"
+                        className="mb-1.5 block text-xs font-medium text-ink-700"
+                      >
+                        Break length (min)
+                      </label>
+                      <input
+                        id="break-length"
+                        type="number"
+                        min={1}
+                        max={30}
+                        value={breakMinutes}
+                        onChange={(event) => {
+                          const next = Number(event.target.value);
+                          if (Number.isInteger(next)) setBreakMinutes(Math.min(30, Math.max(1, next)));
+                        }}
+                        className="h-11 w-full rounded-organic-md border border-border-subtle bg-canvas-card px-3 text-base text-ink-900 focus:border-sage-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </fieldset>
             </div>
           </OrganicCard>
 
@@ -405,7 +651,11 @@ export const FocusPage: React.FC = () => {
                   <h2 className="font-serif text-lg font-medium text-ink-900">
                     Ambient Soundscape
                   </h2>
-                  <p className="text-xs text-ink-500">Live procedural Web Audio synthesis</p>
+                  <p className="text-xs text-ink-500">
+                    {previewingPreset
+                      ? 'Previewing for 8 seconds'
+                      : 'Choose a sound to hear a short preview'}
+                  </p>
                 </div>
                 <Volume2 className="h-4 w-4 text-sage-500" />
               </div>
@@ -435,6 +685,11 @@ export const FocusPage: React.FC = () => {
                       />
                       <span className="text-xs font-semibold text-ink-900">{preset.label}</span>
                       <span className="text-[11px] text-ink-500 leading-snug">{preset.desc}</span>
+                      {previewingPreset === preset.id ? (
+                        <span className="mt-1 text-[11px] font-medium text-sage-700" role="status">
+                          Previewing now
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}

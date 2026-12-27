@@ -68,7 +68,6 @@ export const LivingPenguinCompanion: React.FC = () => {
   const setFocusTask = useBloomStore((s) => s.setFocusTask);
   const companionOpen = useBloomStore((s) => s.companionOpen);
   const setCompanionOpen = useBloomStore((s) => s.setCompanionOpen);
-  const awardXp = useBloomStore((s) => s.awardXp);
 
   const [action, setAction] = React.useState<PenguinActionState>('wave');
   const [walkOffsetX, setWalkOffsetX] = React.useState(0); // Negative values move Pip left along the bottom
@@ -171,10 +170,9 @@ export const LivingPenguinCompanion: React.FC = () => {
       }
     }
   }, [theme, action, soundEnabled, triggerTemporaryAction, showBubble, setThemeStudioOpen]);
-  // React automatically with a 3D celebration hop whenever user earns XP anywhere in Bloomday!
+  // Celebrate progress without exposing the points system.
   React.useEffect(() => {
     if (xp > prevXpRef.current) {
-      const diff = xp - prevXpRef.current;
       prevXpRef.current = xp;
       if (action !== 'sleep') {
         triggerTemporaryAction('celebrate', 2600);
@@ -182,7 +180,7 @@ export const LivingPenguinCompanion: React.FC = () => {
         showBubble(
           {
             id: `xp-${Date.now()}`,
-            badge: `Yay! +${diff} XP`,
+            badge: 'A gentle win!',
             text: `Peep-peep!! Look at you blooming, ${userName}! Every gentle win counts!`,
           },
           5500
@@ -375,9 +373,8 @@ export const LivingPenguinCompanion: React.FC = () => {
             id: `custom-due-${Date.now()}`,
             badge: '⏰ Your Pip Reminder!',
             text: `Peep-peep! ${userName}, you asked me to remind you: “${firstDue.text}”`,
-            ctaLabel: 'Thank you, Pip! +10 XP',
+            ctaLabel: 'Thank you, Pip!',
             onCta: () => {
-              awardXp(10, undefined, 'Reminder completed with Pip');
               setBubble(null);
             },
           },
@@ -386,7 +383,7 @@ export const LivingPenguinCompanion: React.FC = () => {
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [reminders, action, soundEnabled, userName, awardXp, triggerTemporaryAction, showBubble]);
+  }, [reminders, action, soundEnabled, userName, triggerTemporaryAction, showBubble]);
 
   // Handlers for Interactive Pet Controls
   const handlePetPenguin = () => {

@@ -23,8 +23,7 @@ import { useBloomStore, type BloomRoute } from '@/store/useBloomStore';
 import { THEME_REGISTRY } from '@/lib/themes';
 import { KawaiiAvocadoLogo } from './AvocadoStationeryArt';
 import { KawaiiCapybaraLogo } from './CapybaraStationeryArt';
-import { cn, getLevelInfo } from '@/lib/utils';
-import { NumberTicker } from '@/components/ui/NumberTicker';
+import { cn } from '@/lib/utils';
 import { SPRING_TACTILE } from '@/lib/motion';
 
 interface NavItem {
@@ -51,7 +50,6 @@ const MOBILE_PRIMARY_ROUTES: BloomRoute[] = ['today', 'journal', 'calendar', 'he
 export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const activeRoute = useBloomStore((s) => s.activeRoute);
   const setRoute = useBloomStore((s) => s.setRoute);
-  const xp = useBloomStore((s) => s.xp);
   const theme = useBloomStore((s) => s.theme);
   const setThemeStudioOpen = useBloomStore((s) => s.setThemeStudioOpen);
   const soundEnabled = useBloomStore((s) => s.soundEnabled);
@@ -65,7 +63,6 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
   const cloudSyncStatus = useBloomStore((s) => s.cloudSyncStatus);
   const [moreOpen, setMoreOpen] = React.useState(false);
 
-  const levelInfo = getLevelInfo(xp);
   const isFocusImmersion = activeRoute === 'focus';
   const secondaryNavItems = NAV_ITEMS.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.id));
 
@@ -130,7 +127,7 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
         )}
       >
         <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-2 rounded-full border border-border-subtle/85 bg-canvas-card/95 px-3.5 py-2 backdrop-blur-md shadow-bloom-sm sm:px-5">
-          {/* Left: Brand Signature + Compact Single-Line Level Sprout */}
+          {/* Left: Brand Signature */}
           <div className="flex shrink-0 items-center gap-2.5">
             <button
               type="button"
@@ -151,23 +148,6 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
                 Bloomday
               </span>
             </button>
-
-            {/* Level & XP Flight Destination — Compact pill, never collides with nav */}
-            <motion.div
-              id="bloom-level-badge"
-              key={levelInfo.level}
-              initial={{ scale: 0.95 }}
-              animate={{ scale: 1 }}
-              transition={SPRING_TACTILE}
-              title={`${levelInfo.title} — ${levelInfo.currentLevelXp}/${levelInfo.nextLevelXp} XP to next bloom`}
-              className="hidden sm:inline-flex xl:hidden 2xl:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-sage-200/80 bg-sage-50/90 px-2.5 py-1 text-xs text-sage-700 dark:text-sage-600"
-            >
-              <Sprout className="h-3.5 w-3.5 shrink-0 text-sage-500" aria-hidden="true" />
-              <span className="font-medium">Lv.{levelInfo.level}</span>
-              <span className="rounded-full bg-canvas-card px-2 py-0.5 font-mono text-[11px] font-semibold text-sage-600 shadow-bloom-xs whitespace-nowrap">
-                <NumberTicker value={xp} suffix=" XP" />
-              </span>
-            </motion.div>
           </div>
 
           {/* Center: Desktop Floating Pill Navigation (shrink-0 so Flexbox never overlaps siblings!) */}

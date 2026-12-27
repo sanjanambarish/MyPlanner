@@ -1,66 +1,15 @@
 import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Sparkles, Sprout, X } from 'lucide-react';
+import { Sprout, X } from 'lucide-react';
 import { useBloomStore } from '@/store/useBloomStore';
-import { EASE_ORGANIC, SPRING_GENTLE } from '@/lib/motion';
+import { SPRING_GENTLE } from '@/lib/motion';
 
 export const ToastAndParticles: React.FC = () => {
-  const xpFlights = useBloomStore((s) => s.xpFlights);
-  const removeXpFlight = useBloomStore((s) => s.removeXpFlight);
   const toasts = useBloomStore((s) => s.toasts);
   const dismissToast = useBloomStore((s) => s.dismissToast);
 
-  const [targetCoords, setTargetCoords] = React.useState({ x: 140, y: 36 });
-
-  React.useEffect(() => {
-    const updateTarget = () => {
-      const el = document.getElementById('bloom-level-badge');
-      if (el) {
-        const rect = el.getBoundingClientRect();
-        setTargetCoords({
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-        });
-      }
-    };
-    updateTarget();
-    window.addEventListener('resize', updateTarget, { passive: true });
-    return () => window.removeEventListener('resize', updateTarget);
-  }, [xpFlights.length]);
-
   return (
     <>
-      {/* Flying XP Spores into Level Sprout Badge */}
-      <div className="pointer-events-none fixed inset-0 z-[90] overflow-hidden" aria-hidden="true">
-        <AnimatePresence>
-          {xpFlights.map((flight) => (
-            <motion.div
-              key={flight.id}
-              initial={{
-                x: flight.startX - 28,
-                y: flight.startY - 14,
-                scale: 0.75,
-                opacity: 0,
-              }}
-              animate={{
-                x: [flight.startX - 28, (flight.startX + targetCoords.x) / 2 - 20, targetCoords.x - 24],
-                y: [flight.startY - 14, Math.min(flight.startY, targetCoords.y) - 48, targetCoords.y - 12],
-                scale: [0.85, 1.08, 0.55],
-                opacity: [0, 1, 0.9, 0],
-              }}
-              transition={{
-                duration: 0.88,
-                ease: EASE_ORGANIC,
-              }}
-              onAnimationComplete={() => removeXpFlight(flight.id)}
-              className="fixed left-0 top-0 inline-flex items-center gap-1 rounded-full bg-sage-500 px-3 py-1 text-xs font-mono font-semibold text-white shadow-bloom-glow-sage"
-            >
-              <Sparkles className="h-3 w-3" />+{flight.amount} XP
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-
       {/* Encouraging Floating Linen Toasts (Bottom-Left so Bottom-Right belongs to 3D Pip!) */}
       <div
         aria-live="polite"

@@ -144,27 +144,36 @@ const DraggableCalendarEvent: React.FC<{
     <div
       ref={setNodeRef}
       style={dragStyle}
+      {...listeners}
+      {...attributes}
+      role="button"
+      tabIndex={0}
+      aria-label={`${event.title}, ${formatHour(event.startHour)}, ${event.durationHours} hours`}
       onClick={(e) => {
         e.stopPropagation();
         onSelect(event);
       }}
-      {...listeners}
-      {...attributes}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(event);
+        }
+      }}
       className={cn(
-        'group absolute left-1.5 right-1.5 overflow-hidden rounded-organic-sm border px-2.5 py-1.5 transition-shadow cursor-grab active:cursor-grabbing select-none bloom-focus',
+        'group absolute left-0.5 right-0.5 overflow-hidden rounded-organic-sm border px-1 py-1 transition-shadow cursor-grab active:cursor-grabbing select-none bloom-focus sm:left-1.5 sm:right-1.5 sm:px-2.5 sm:py-1.5',
         styleMeta.card,
         isDragging ? 'shadow-bloom-lg opacity-95' : 'shadow-bloom-xs hover:shadow-bloom-md'
       )}
     >
       <span className={cn('absolute bottom-0 left-0 top-0 w-1', styleMeta.accent)} />
-      <div className="flex items-start justify-between gap-1 pl-1">
+      <div className="flex items-start justify-between gap-1 pl-1 sm:pl-1">
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold leading-tight">{event.title}</p>
-          <p className="font-mono text-[10px] opacity-75">
+          <p className="truncate text-[9px] font-semibold leading-tight sm:text-xs">{event.title}</p>
+          <p className="hidden font-mono text-[10px] opacity-75 sm:block">
             {formatHour(event.startHour)} · {event.durationHours}h
           </p>
         </div>
-        <GripVertical className="h-3.5 w-3.5 shrink-0 opacity-40 group-hover:opacity-80" />
+        <GripVertical className="hidden h-3.5 w-3.5 shrink-0 opacity-40 group-hover:opacity-80 sm:block" />
       </div>
     </div>
   );
@@ -250,8 +259,7 @@ export const CalendarPage: React.FC = () => {
     setSelectedOffset(nextDayOffset);
   };
 
-  // Week columns centered around selectedOffset's week (-2..+4 around today by default)
-  const weekBase = Math.floor((selectedOffset + 2) / 7) * 7 - 2;
+  const weekBase = selectedOffset - selectedDate.getDay();
   const visibleOffsets =
     viewMode === 'day'
       ? [selectedOffset]
@@ -477,10 +485,10 @@ export const CalendarPage: React.FC = () => {
                   <div
                     className="grid border-b border-border-subtle bg-canvas-subtle/55"
                     style={{
-                      gridTemplateColumns: `64px repeat(${visibleOffsets.length}, minmax(110px, 1fr))`,
+                      gridTemplateColumns: `clamp(36px, 8vw, 64px) repeat(${visibleOffsets.length}, minmax(0, 1fr))`,
                     }}
                   >
-                    <div className="p-3 text-center font-mono text-[10px] uppercase text-ink-400 self-end">
+                    <div className="self-end p-1 text-center font-mono text-[9px] uppercase text-ink-400 sm:p-3 sm:text-[10px]">
                       Time
                     </div>
                     {visibleOffsets.map((offset) => {
@@ -492,17 +500,18 @@ export const CalendarPage: React.FC = () => {
                           key={offset}
                           type="button"
                           onClick={() => setSelectedOffset(offset)}
+                          aria-label={format(colDate, 'EEEE, MMMM d')}
                           className={cn(
-                            'flex flex-col items-center justify-center border-l border-border-subtle/70 py-3 transition-colors cursor-pointer bloom-focus',
+                            'flex min-w-0 flex-col items-center justify-center border-l border-border-subtle/70 py-2 transition-colors cursor-pointer bloom-focus sm:py-3',
                             isSelectedCol ? 'bg-sage-50/70' : 'hover:bg-canvas-subtle/80'
                           )}
                         >
-                          <span className="text-[11px] font-mono uppercase text-ink-500">
+                          <span className="text-[9px] font-mono uppercase leading-none text-ink-500 sm:text-[11px]">
                             {format(colDate, 'EEE')}
                           </span>
                           <span
                             className={cn(
-                              'mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full font-serif text-base font-medium',
+                              'mt-1 inline-flex h-7 w-7 items-center justify-center rounded-full font-serif text-sm font-medium sm:h-8 sm:w-8 sm:text-base',
                               isTodayCol
                                 ? 'bg-peach-500 text-white shadow-bloom-glow-peach'
                                 : isSelectedCol
@@ -524,9 +533,9 @@ export const CalendarPage: React.FC = () => {
                       className="max-h-[620px] overflow-x-auto overflow-y-auto"
                     >
                       <div
-                        className="grid min-w-[540px]"
+                        className="grid w-full"
                         style={{
-                          gridTemplateColumns: `64px repeat(${visibleOffsets.length}, minmax(110px, 1fr))`,
+                          gridTemplateColumns: `clamp(36px, 8vw, 64px) repeat(${visibleOffsets.length}, minmax(0, 1fr))`,
                         }}
                       >
                         {/* Hour Labels Gutter */}
@@ -535,7 +544,7 @@ export const CalendarPage: React.FC = () => {
                             <div
                               key={hour}
                               style={{ height: SLOT_HEIGHT }}
-                              className="pr-2.5 pt-1 text-right font-mono text-[10px] text-ink-400"
+                              className="pr-1 pt-1 text-right font-mono text-[8px] text-ink-400 sm:pr-2.5 sm:text-[10px]"
                             >
                               {formatHour(hour)}
                             </div>
