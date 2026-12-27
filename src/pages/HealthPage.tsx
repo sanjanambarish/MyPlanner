@@ -124,9 +124,8 @@ const LiquidWaterVessel: React.FC<{ waterMl: number; goalMl: number }> = ({
   goalMl,
 }) => {
   const clipId = React.useId();
-  const fillPercent = Math.max(4, Math.min(100, (waterMl / goalMl) * 100));
-  // SVG height is 200; y=185 is empty, y=20 is full
-  const liquidTopY = 185 - (fillPercent / 100) * 162;
+  const fillPercent = Math.max(0, Math.min(100, (waterMl / goalMl) * 100));
+  const liquidTopY = 190 - (fillPercent / 100) * 166;
 
   return (
     <div className="relative flex items-center justify-center">
@@ -151,7 +150,7 @@ const LiquidWaterVessel: React.FC<{ waterMl: number; goalMl: number }> = ({
         {/* Glass Vessel Backdrop */}
         <path
           d="M 38 20 Q 35 20 34 28 L 24 156 Q 22 188 54 190 L 106 190 Q 138 188 136 156 L 126 28 Q 125 20 122 20 Z"
-          fill="hsla(var(--sky-50) / 0.55)"
+          fill="rgba(255,255,255,0.18)"
         />
 
         {/* Animated Liquid Wave Inside Clip */}
@@ -296,10 +295,15 @@ export const HealthPage: React.FC = () => {
   const waterMl = useBloomStore((s) => s.waterMl);
   const waterGoalMl = useBloomStore((s) => s.waterGoalMl);
   const addWater = useBloomStore((s) => s.addWater);
+  const setWaterGoal = useBloomStore((s) => s.setWaterGoal);
   const mood = useBloomStore((s) => s.mood);
   const setMood = useBloomStore((s) => s.setMood);
   const energyLevel = useBloomStore((s) => s.energyLevel);
   const setEnergyLevel = useBloomStore((s) => s.setEnergyLevel);
+  const [waterGoalInput, setWaterGoalInput] = React.useState(String(waterGoalMl));
+  React.useEffect(() => {
+    setWaterGoalInput(String(waterGoalMl));
+  }, [waterGoalMl]);
   const routines = useBloomStore((s) => s.routines);
   const toggleRoutine = useBloomStore((s) => s.toggleRoutine);
   const addRoutine = useBloomStore((s) => s.addRoutine);
@@ -518,7 +522,7 @@ export const HealthPage: React.FC = () => {
             </div>
             <PebbleBadge tone="sky">
               <Droplets className="h-3.5 w-3.5" />
-              {Math.round((waterMl / waterGoalMl) * 100)}%
+              {Math.round(Math.min(1, waterMl / waterGoalMl) * 100)}%
             </PebbleBadge>
           </div>
 
@@ -565,6 +569,38 @@ export const HealthPage: React.FC = () => {
                 +500 ml
               </Button>
             </div>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                setWaterGoal(Number(waterGoalInput));
+              }}
+              className="flex items-end justify-center gap-2"
+            >
+              <div className="text-left">
+                <label
+                  htmlFor="hydration-goal"
+                  className="mb-1 block text-[11px] font-medium text-ink-600"
+                >
+                  Daily goal (ml)
+                </label>
+                <Input
+                  id="hydration-goal"
+                  type="number"
+                  inputMode="numeric"
+                  min={250}
+                  max={10000}
+                  step={50}
+                  required
+                  value={waterGoalInput}
+                  onChange={(event) => setWaterGoalInput(event.target.value)}
+                  className="h-11 w-28"
+                />
+              </div>
+              <Button type="submit" variant="soft" size="sm" className="h-11">
+                Set goal
+              </Button>
+            </form>
+            <p className="text-[11px] text-ink-500">Choose between 250 and 10,000 ml.</p>
           </div>
         </OrganicCard>
 

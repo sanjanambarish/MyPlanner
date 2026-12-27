@@ -31,6 +31,7 @@ const PERSISTED_KEYS = [
   'habits',
   'events',
   'waterMl',
+  'waterGoalMl',
   'mood',
   'energyLevel',
   'stepsToday',

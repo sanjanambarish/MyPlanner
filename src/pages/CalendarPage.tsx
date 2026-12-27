@@ -10,7 +10,19 @@ import {
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { AnimatePresence, motion } from 'framer-motion';
-import { addDays, endOfMonth, format, getDay, startOfMonth, eachDayOfInterval, isSameDay } from 'date-fns';
+import {
+  addDays,
+  addMonths,
+  differenceInCalendarDays,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  format,
+  getDay,
+  isSameDay,
+  startOfMonth,
+  startOfWeek,
+} from 'date-fns';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -210,6 +222,28 @@ export const CalendarPage: React.FC = () => {
   }, []);
 
   const selectedDate = addDays(today, selectedOffset);
+  const periodStart = startOfWeek(selectedDate);
+  const periodEnd = endOfWeek(selectedDate);
+  const periodHeading =
+    viewMode === 'month'
+      ? format(selectedDate, 'MMMM yyyy')
+      : viewMode === 'week'
+        ? `${format(periodStart, 'MMM d')} – ${format(periodEnd, 'MMM d, yyyy')}`
+        : format(selectedDate, 'EEEE, MMMM d, yyyy');
+  const periodStepperLabel =
+    viewMode === 'month'
+      ? format(selectedDate, 'MMM yyyy')
+      : viewMode === 'week'
+        ? `${format(periodStart, 'MMM d')} – ${format(periodEnd, 'MMM d')}`
+        : format(selectedDate, 'EEE, MMM d');
+
+  const shiftSelectedPeriod = (direction: -1 | 1) => {
+    const nextDate =
+      viewMode === 'month'
+        ? addMonths(selectedDate, direction)
+        : addDays(selectedDate, direction * (viewMode === 'week' ? 7 : 1));
+    setSelectedOffset(differenceInCalendarDays(nextDate, today));
+  };
 
   const form = useForm<EventFormValues>({
     resolver: zodResolver(eventFormSchema),
@@ -298,8 +332,8 @@ export const CalendarPage: React.FC = () => {
             <CalendarIcon className="h-3.5 w-3.5 text-sage-500" />
             <span>Magnetic Time Atelier</span>
           </div>
-          <h1 className="mt-1 font-serif text-3xl font-medium text-ink-900">
-            {format(selectedDate, 'MMMM yyyy')}
+          <h1 className="mt-1 font-serif text-2xl font-medium text-ink-900 sm:text-3xl">
+            {periodHeading}
           </h1>
         </div>
 
@@ -308,28 +342,32 @@ export const CalendarPage: React.FC = () => {
           <div className="inline-flex items-center rounded-full border border-border-subtle bg-canvas-card p-1 shadow-bloom-xs">
             <button
               type="button"
-              onClick={() =>
-                setSelectedOffset((o) => (viewMode === 'week' ? o - 7 : o - 1))
-              }
+              onClick={() => shiftSelectedPeriod(-1)}
               aria-label="Previous period"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle hover:text-ink-900 cursor-pointer bloom-focus"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle hover:text-ink-900 cursor-pointer bloom-focus"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
+            <span
+              aria-live="polite"
+              className="max-w-[9rem] min-w-[6.5rem] truncate px-1 text-center text-xs font-medium text-ink-700 sm:max-w-none sm:min-w-[8rem]"
+            >
+              {periodStepperLabel}
+            </span>
             <button
               type="button"
               onClick={() => setSelectedOffset(0)}
-              className="px-3 text-xs font-medium text-ink-700 hover:text-sage-600 cursor-pointer bloom-focus rounded-full"
+              aria-label="Go to today"
+              title="Go to today"
+              className="inline-flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-xs font-medium text-ink-700 hover:text-sage-600 cursor-pointer bloom-focus"
             >
-              Today
+              <CalendarIcon className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() =>
-                setSelectedOffset((o) => (viewMode === 'week' ? o + 7 : o + 1))
-              }
+              onClick={() => shiftSelectedPeriod(1)}
               aria-label="Next period"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle hover:text-ink-900 cursor-pointer bloom-focus"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle hover:text-ink-900 cursor-pointer bloom-focus"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

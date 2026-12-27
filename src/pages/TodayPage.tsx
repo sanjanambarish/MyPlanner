@@ -117,6 +117,79 @@ const TaskRow: React.FC<{
           : format(dueDate, 'MMM d')
         : task.dueDate
       : null;
+    const reminderControl = !task.completed ? (
+      editingAlarm ? (
+        <span className="inline-flex min-h-11 items-center gap-1 rounded-full border border-sage-400 bg-sage-50 px-2 sm:min-h-8">
+          <Bell className="h-3 w-3 text-sage-600" aria-hidden="true" />
+          <input
+            type="time"
+            autoFocus
+            defaultValue={task.reminderTime || '15:00'}
+            aria-label={`Reminder time for ${task.title}`}
+            onBlur={(event) => {
+              setEditingAlarm(false);
+              if (event.target.value) {
+                onSetReminder(task.id, true, event.target.value);
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                setEditingAlarm(false);
+                onSetReminder(
+                  task.id,
+                  true,
+                  (event.target as HTMLInputElement).value
+                );
+              }
+            }}
+            className="w-[5.5rem] bg-transparent font-mono text-[11px] font-semibold text-ink-900 focus:outline-none"
+          />
+          {task.reminderEnabled ? (
+            <button
+              type="button"
+              onMouseDown={(event) => {
+                event.preventDefault();
+                setEditingAlarm(false);
+                onSetReminder(task.id, false, undefined);
+              }}
+              title="Turn off reminder"
+              aria-label="Turn off reminder"
+              className="text-ink-400 hover:text-peach-600 cursor-pointer"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ) : null}
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEditingAlarm(true)}
+          aria-label={
+            task.reminderEnabled && task.reminderTime
+              ? `Edit reminder for ${task.title}, set for ${task.reminderTime}`
+              : `Set reminder for ${task.title}`
+          }
+          title={
+            task.reminderEnabled && task.reminderTime
+              ? `Remind ${task.reminderTime}`
+              : 'Set reminder'
+          }
+          className={cn(
+            'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer bloom-focus sm:h-8 sm:w-auto sm:gap-1 sm:px-2.5 sm:py-0.5 sm:text-[11px] sm:font-medium',
+            task.reminderEnabled && task.reminderTime
+              ? 'border-sage-400 bg-sage-50 text-sage-700 dark:text-sage-600'
+              : 'border-border-subtle bg-canvas-subtle/70 text-ink-500 hover:border-sage-300 hover:text-ink-900'
+          )}
+        >
+          <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">
+            {task.reminderEnabled && task.reminderTime
+              ? `Remind ${task.reminderTime}`
+              : 'Set reminder'}
+          </span>
+        </button>
+      )
+    ) : null;
 
   const handleStatusChange = (completed: boolean, e: React.MouseEvent<HTMLButtonElement>) => {
     if (task.completed === completed) {
@@ -151,7 +224,7 @@ const TaskRow: React.FC<{
       exit={{ opacity: 0, scale: 0.96 }}
       transition={SPRING_GENTLE}
       className={cn(
-        'group relative overflow-hidden rounded-organic-md border px-4 py-3.5 transition-all',
+        'group relative overflow-hidden rounded-organic-md border px-3 py-2.5 transition-all sm:px-4 sm:py-3.5',
         task.completed
           ? 'border-border-subtle/60 bg-canvas-subtle/45 opacity-75'
           : 'border-border-subtle bg-canvas-card shadow-bloom-xs hover:border-sage-300/70 hover:shadow-bloom-sm'
@@ -173,8 +246,8 @@ const TaskRow: React.FC<{
         ) : null}
       </AnimatePresence>
 
-      <div className="relative z-10 flex items-start gap-3.5">
-        <div className="min-w-0 flex-1">
+      <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-3.5">
+        <div className="min-w-0 sm:col-start-1 sm:row-start-1">
           <p
             className={cn(
               'text-sm font-medium leading-snug transition-colors',
@@ -186,93 +259,14 @@ const TaskRow: React.FC<{
 
           {/* Purpose / Why this task matters */}
           {task.purpose ? (
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-500 leading-relaxed">
+            <p className="mt-1 flex items-center gap-1.5 truncate text-xs leading-relaxed text-ink-500 sm:whitespace-normal">
               <Compass className="h-3 w-3 shrink-0 text-sage-500" aria-hidden="true" />
-              <span>{task.purpose}</span>
+              <span className="truncate sm:whitespace-normal">{task.purpose}</span>
             </p>
           ) : null}
-
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <PebbleBadge tone={meta.badge} className="px-2.5 py-0.5 text-[11px]">
-              <span className={cn('h-1.5 w-1.5 rounded-full', meta.dot)} />
-              {meta.label}
-            </PebbleBadge>
-            <span className="font-mono text-[11px] text-ink-400">{task.durationMin}m</span>
-            {dueDateLabel ? (
-              <span className="text-[11px] text-ink-400">· {dueDateLabel}</span>
-            ) : task.timeHint ? (
-              <span className="text-[11px] text-ink-400">· {task.timeHint}</span>
-            ) : null}
-            {task.essential && !task.completed ? (
-              <span className="text-[11px] font-medium text-peach-500">· Essential</span>
-            ) : null}
-
-            {/* Task Reminder Bell & Inline Time Picker */}
-            {!task.completed ? (
-              editingAlarm ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-sage-400 bg-sage-50 px-2 py-0.5">
-                  <Bell className="h-2.5 w-2.5 text-sage-600" />
-                  <input
-                    type="time"
-                    autoFocus
-                    defaultValue={task.reminderTime || '15:00'}
-                    aria-label={`Reminder time for ${task.title}`}
-                    onBlur={(e) => {
-                      setEditingAlarm(false);
-                      if (e.target.value) {
-                        onSetReminder(task.id, true, e.target.value);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        setEditingAlarm(false);
-                        onSetReminder(
-                          task.id,
-                          true,
-                          (e.target as HTMLInputElement).value
-                        );
-                      }
-                    }}
-                    className="bg-transparent font-mono text-[11px] font-semibold text-ink-900 focus:outline-none"
-                  />
-                  {task.reminderEnabled ? (
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setEditingAlarm(false);
-                        onSetReminder(task.id, false, undefined);
-                      }}
-                      title="Turn off reminder"
-                      className="text-ink-400 hover:text-peach-600 cursor-pointer"
-                    >
-                      <X className="h-2.5 w-2.5" />
-                    </button>
-                  ) : null}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setEditingAlarm(true)}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer bloom-focus',
-                    task.reminderEnabled && task.reminderTime
-                      ? 'border-sage-400 bg-sage-50 text-sage-700 dark:text-sage-600'
-                      : 'border-border-subtle bg-canvas-subtle/70 text-ink-500 hover:border-sage-300 hover:text-ink-900'
-                  )}
-                >
-                  <Bell className="h-2.5 w-2.5 shrink-0" />
-                  {task.reminderEnabled && task.reminderTime
-                    ? `Remind ${task.reminderTime}`
-                    : 'Set reminder'}
-                </button>
-              )
-            ) : null}
-
-          </div>
         </div>
 
-        <div className="mt-0.5 flex shrink-0 items-center gap-1">
+        <div className="mt-0.5 flex shrink-0 items-center gap-1 sm:col-start-2 sm:row-start-1">
           <motion.button
             type="button"
             whileTap={{ scale: 0.9 }}
@@ -309,27 +303,46 @@ const TaskRow: React.FC<{
           </motion.button>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {!task.completed ? (
+        <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 sm:contents">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 sm:col-start-1 sm:row-start-2 sm:mt-2">
+            <PebbleBadge tone={meta.badge} className="px-2.5 py-0.5 text-[11px]">
+              <span className={cn('h-1.5 w-1.5 rounded-full', meta.dot)} />
+              {meta.label}
+            </PebbleBadge>
+            <span className="font-mono text-[11px] text-ink-400">{task.durationMin}m</span>
+            {dueDateLabel ? (
+              <span className="text-[11px] text-ink-400">· {dueDateLabel}</span>
+            ) : task.timeHint ? (
+              <span className="text-[11px] text-ink-400">· {task.timeHint}</span>
+            ) : null}
+            {task.essential && !task.completed ? (
+              <span className="text-[11px] font-medium text-peach-500">· Essential</span>
+            ) : null}
+            {reminderControl}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-0.5 sm:col-start-3 sm:row-start-1 sm:gap-1">
+            {!task.completed ? (
+              <button
+                type="button"
+                onClick={() => onFocus(task.id)}
+                title="Focus on this task"
+                aria-label={`Start Focus Mode for ${task.title}`}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus sm:h-8 sm:w-8"
+              >
+                <Timer className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
             <button
               type="button"
-              onClick={() => onFocus(task.id)}
-              title="Focus on this task"
-              aria-label={`Start Focus Mode for ${task.title}`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 opacity-85 transition-colors hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus"
+              onClick={() => onDelete(task.id)}
+              title="Release task"
+              aria-label={`Remove ${task.title}`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-peach-50 hover:text-peach-600 cursor-pointer bloom-focus sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
             >
-              <Timer className="h-4 w-4" />
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => onDelete(task.id)}
-            title="Release task"
-            aria-label={`Remove ${task.title}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all hover:bg-peach-50 hover:text-peach-600 cursor-pointer bloom-focus"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          </div>
         </div>
       </div>
     </motion.div>
@@ -358,6 +371,7 @@ export const TodayPage: React.FC = () => {
   const addWater = useBloomStore((s) => s.addWater);
   const mood = useBloomStore((s) => s.mood);
   const setMood = useBloomStore((s) => s.setMood);
+  const cloudUserId = useBloomStore((s) => s.cloudUserId);
   const stepsToday = useBloomStore((s) => s.stepsToday);
   const stepsGoal = useBloomStore((s) => s.stepsGoal);
   const todayIntention = useBloomStore((s) => s.todayIntention);
@@ -380,6 +394,9 @@ export const TodayPage: React.FC = () => {
   const [newTaskReminderTime, setNewTaskReminderTime] = React.useState<string>('');
   const [newTaskEssential, setNewTaskEssential] = React.useState<boolean>(true);
   const [editingIntention, setEditingIntention] = React.useState(false);
+  const [isPhoneViewport, setIsPhoneViewport] = React.useState(false);
+  const [moodCheckInOpen, setMoodCheckInOpen] = React.useState(false);
+  const handledMoodCheckInRef = React.useRef<string | null>(null);
 
   // Download Tasks Analysis Modal state (Week or Month)
   const [analysisModalOpen, setAnalysisModalOpen] = React.useState(false);
@@ -406,6 +423,48 @@ export const TodayPage: React.FC = () => {
   const greetingInfo = getTimeGreeting(userName);
   const daysInThisMonth = getDaysInMonth(new Date());
   const todayISO = format(new Date(), 'yyyy-MM-dd');
+  const moodStorageKey = `bloomday-mood-checkin:${cloudUserId ?? 'device'}`;
+  const moodHandledKey = `${cloudUserId ?? 'device'}:${todayISO}`;
+
+  React.useEffect(() => {
+    const phoneQuery = window.matchMedia('(max-width: 639px)');
+    const updatePhoneViewport = () => setIsPhoneViewport(phoneQuery.matches);
+    updatePhoneViewport();
+    phoneQuery.addEventListener('change', updatePhoneViewport);
+    return () => phoneQuery.removeEventListener('change', updatePhoneViewport);
+  }, []);
+
+  const markMoodCheckInHandled = React.useCallback(() => {
+    handledMoodCheckInRef.current = moodHandledKey;
+    try {
+      window.localStorage.setItem(moodStorageKey, todayISO);
+    } catch (error) {
+      console.warn('Could not save today’s mood check-in reminder state:', error);
+    }
+  }, [moodHandledKey, moodStorageKey, todayISO]);
+
+  const handleMoodSelect = (selectedMood: MoodState) => {
+    setMood(selectedMood);
+    markMoodCheckInHandled();
+    setMoodCheckInOpen(false);
+  };
+
+  React.useEffect(() => {
+    const hour = new Date().getHours();
+    if (!isPhoneViewport || !cloudUserId || hour < 5 || hour >= 12) return;
+    if (handledMoodCheckInRef.current === moodHandledKey) return;
+
+    try {
+      if (window.localStorage.getItem(moodStorageKey) === todayISO) {
+        handledMoodCheckInRef.current = moodHandledKey;
+        return;
+      }
+    } catch (error) {
+      console.warn('Could not read today’s mood check-in reminder state:', error);
+    }
+
+    setMoodCheckInOpen(true);
+  }, [cloudUserId, isPhoneViewport, moodHandledKey, moodStorageKey, todayISO]);
   const todayTasks = React.useMemo(
     () => tasks.filter((task) => !task.dueDate || task.dueDate <= todayISO),
     [tasks, todayISO]
@@ -731,7 +790,7 @@ export const TodayPage: React.FC = () => {
         </div>
 
         {/* How Today Feels — Gentle Check-in Selector */}
-        <div className="flex flex-col items-start lg:items-end gap-2">
+        <div className="hidden flex-col items-start gap-2 sm:flex lg:items-end">
           <span className="text-xs font-medium text-ink-500">How today feels</span>
           <div
             role="radiogroup"
@@ -747,7 +806,7 @@ export const TodayPage: React.FC = () => {
                   role="radio"
                   aria-checked={selected}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => setMood(opt.id)}
+                  onClick={() => handleMoodSelect(opt.id)}
                   className={cn(
                     'rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer bloom-focus',
                     selected
@@ -761,6 +820,14 @@ export const TodayPage: React.FC = () => {
             })}
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setMoodCheckInOpen(true)}
+          className="inline-flex min-h-11 items-center gap-2 self-start rounded-full border border-border-subtle bg-canvas-card px-3 text-xs font-medium text-ink-700 shadow-bloom-xs transition-colors hover:border-sage-300 hover:bg-sage-50 bloom-focus sm:hidden"
+        >
+          <Heart className="h-4 w-4 text-peach-500" aria-hidden="true" />
+          Check in with Pip
+        </button>
       </section>
 
       {/* Quiet Companion Whisper Bar */}
@@ -877,7 +944,7 @@ export const TodayPage: React.FC = () => {
               <div className="rounded-organic-sm bg-canvas-subtle/70 p-2.5">
                 <p className="text-[11px] text-ink-500">Hydration</p>
                 <p className="mt-0.5 font-mono text-sm font-semibold text-sky-500">
-                  {Math.round((waterMl / waterGoalMl) * 100)}%
+                  {Math.round(Math.min(1, waterMl / waterGoalMl) * 100)}%
                 </p>
               </div>
             </div>
@@ -935,7 +1002,7 @@ export const TodayPage: React.FC = () => {
                 <div className="my-2.5 h-1.5 w-full overflow-hidden rounded-full bg-sky-100">
                   <motion.div
                     className="h-full rounded-full bg-sky-500"
-                    animate={{ width: `${Math.min(100, (waterMl / waterGoalMl) * 100)}%` }}
+                    animate={{ width: `${Math.min(100, Math.max(0, (waterMl / waterGoalMl) * 100))}%` }}
                     transition={SPRING_GENTLE}
                   />
                 </div>
@@ -1704,6 +1771,83 @@ export const TodayPage: React.FC = () => {
               </div>
             </form>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={isPhoneViewport && moodCheckInOpen}
+        onOpenChange={(open) => {
+          setMoodCheckInOpen(open);
+          if (!open) markMoodCheckInHandled();
+        }}
+      >
+        <DialogContent className="max-w-md p-5 sm:p-7">
+          <DialogHeader className="items-center pr-8 text-center">
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_GENTLE}
+              className="mb-1 flex flex-col items-center gap-2"
+            >
+              <img
+                src="/penguin-companion.jpg"
+                alt="Pip"
+                width={52}
+                height={52}
+                className="h-[52px] w-[52px] rounded-full border-2 border-canvas-card object-cover shadow-bloom-sm"
+              />
+              <PebbleBadge tone="peach">
+                <Heart className="h-3 w-3" aria-hidden="true" /> Pip’s morning check-in
+              </PebbleBadge>
+            </motion.div>
+            <DialogTitle className="text-center">
+              How are you feeling{userName ? `, ${userName}` : ''}?
+            </DialogTitle>
+            <DialogDescription className="text-center">
+              Choose what feels closest right now. There’s no wrong answer.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div
+            role="group"
+            aria-label="How are you feeling today?"
+            className="grid grid-cols-2 gap-2"
+          >
+            {MOOD_OPTIONS.map((option, index) => {
+              const selected = mood === option.id;
+              return (
+                <motion.button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={selected}
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...SPRING_GENTLE, delay: index * 0.045 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => handleMoodSelect(option.id)}
+                  className={cn(
+                    'min-h-12 rounded-2xl border px-3 py-2 text-sm font-medium transition-colors bloom-focus',
+                    selected
+                      ? cn(option.tone, 'shadow-bloom-xs')
+                      : 'border-border-subtle bg-canvas-subtle/70 text-ink-700 hover:border-sage-300'
+                  )}
+                >
+                  {option.label}
+                </motion.button>
+              );
+            })}
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            className="mt-2 min-h-11 w-full"
+            onClick={() => {
+              markMoodCheckInHandled();
+              setMoodCheckInOpen(false);
+            }}
+          >
+            Add later
+          </Button>
         </DialogContent>
       </Dialog>
     </motion.div>

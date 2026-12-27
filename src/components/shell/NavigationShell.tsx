@@ -301,7 +301,10 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
       {/* Mobile & Tablet Floating Bottom Dock */}
       <nav
         aria-label="Mobile navigation dock"
-        className="fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] xl:hidden"
+        className={cn(
+          'fixed inset-x-0 bottom-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] xl:hidden',
+          moreOpen ? 'z-[80]' : 'z-40'
+        )}
       >
         <div className="relative mx-auto grid w-full max-w-5xl grid-cols-6 items-center gap-1 rounded-[26px] border border-border-subtle bg-canvas-card/95 px-2 py-1.5 shadow-bloom-lg backdrop-blur-md md:grid-cols-9">
           {NAV_ITEMS.filter((item) => MOBILE_PRIMARY_ROUTES.includes(item.id)).map((item) => {
@@ -354,7 +357,7 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
               <div
                 id="mobile-more-navigation"
                 aria-label="More app sections"
-                className="absolute bottom-[calc(100%+0.75rem)] right-0 grid w-52 grid-cols-2 gap-1 rounded-2xl border border-border-subtle bg-canvas-card/98 p-2 shadow-bloom-lg backdrop-blur-md"
+                className="absolute bottom-[calc(100%+0.75rem)] right-0 z-[80] grid w-52 grid-cols-2 gap-1 rounded-2xl border border-border-subtle bg-canvas-card p-2 shadow-bloom-lg"
               >
                 {secondaryNavItems.map((item) => {
                   const Icon = item.icon;

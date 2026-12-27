@@ -389,6 +389,7 @@ interface BloomState {
 
   // Health
   addWater: (ml: number, origin?: { x: number; y: number }) => void;
+  setWaterGoal: (ml: number) => void;
   setMood: (mood: MoodState) => void;
   setEnergyLevel: (level: number) => void;
   toggleRoutine: (id: string, origin?: { x: number; y: number }) => void;
@@ -780,7 +781,7 @@ export const useBloomStore = create<BloomState>()(
         },
       ],
 
-      waterMl: 1250,
+      waterMl: 0,
       waterGoalMl: 2250,
       mood: 'serene',
       energyLevel: 76,
@@ -1823,12 +1824,17 @@ export const useBloomStore = create<BloomState>()(
 
       addWater: (ml, origin) => {
         const state = get();
-        const next = Math.max(0, Math.min(4000, state.waterMl + ml));
+        const next = Math.max(0, Math.min(20000, state.waterMl + ml));
         set({ waterMl: next });
         if (ml > 0) {
           soundscape.playChime('water', state.soundEnabled);
           get().awardXp(10, origin, 'Hydration replenished');
         }
+      },
+
+      setWaterGoal: (ml) => {
+        if (!Number.isFinite(ml)) return;
+        set({ waterGoalMl: Math.max(250, Math.min(10000, Math.round(ml))) });
       },
 
       setMood: (mood) => {
@@ -2460,6 +2466,7 @@ export const useBloomStore = create<BloomState>()(
         habits: state.habits,
         events: state.events,
         waterMl: state.waterMl,
+        waterGoalMl: state.waterGoalMl,
         mood: state.mood,
         energyLevel: state.energyLevel,
         stepsToday: state.stepsToday,

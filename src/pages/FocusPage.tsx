@@ -7,6 +7,7 @@ import {
   Coffee,
   Flame,
   Maximize2,
+  MoreHorizontal,
   Minimize2,
   Pause,
   Play,
@@ -15,6 +16,7 @@ import {
   Trees,
   Volume2,
   Waves,
+  X,
 } from 'lucide-react';
 import { useBloomStore } from '@/store/useBloomStore';
 import { soundscape, type AmbientPreset } from '@/lib/soundscape';
@@ -59,6 +61,7 @@ export const FocusPage: React.FC = () => {
   const [secondsLeft, setSecondsLeft] = React.useState(25 * 60);
   const [isRunning, setIsRunning] = React.useState(false);
   const [immersiveStage, setImmersiveStage] = React.useState(false);
+  const [focusSettingsOpen, setFocusSettingsOpen] = React.useState(false);
   const [phase, setPhase] = React.useState<'focus' | 'break'>('focus');
   const [breakEnabled, setBreakEnabled] = React.useState(false);
   const [breakAfterMinutes, setBreakAfterMinutes] = React.useState(20);
@@ -126,6 +129,10 @@ export const FocusPage: React.FC = () => {
   ]);
 
   React.useEffect(() => {
+    if (!immersiveStage) setFocusSettingsOpen(false);
+  }, [immersiveStage]);
+
+  React.useEffect(() => {
     if (!isRunning && phase === 'focus' && !breakUsed) {
       setSecondsLeft(breakEnabled ? breakAfterMinutes * 60 : selectedMinutes * 60);
     }
@@ -173,6 +180,7 @@ export const FocusPage: React.FC = () => {
   const handleReset = () => {
     setIsRunning(false);
     setImmersiveStage(false);
+    setFocusSettingsOpen(false);
     setJustCompleted(false);
     setPhase('focus');
     setBreakUsed(false);
@@ -185,6 +193,7 @@ export const FocusPage: React.FC = () => {
   const handlePresetDuration = (mins: number) => {
     setIsRunning(false);
     setImmersiveStage(false);
+    setFocusSettingsOpen(false);
     setPhase('focus');
     setBreakUsed(false);
     if (mins < 2) setBreakEnabled(false);
@@ -206,6 +215,7 @@ export const FocusPage: React.FC = () => {
       soundscape.startAmbient(preset, ambientVolume / 100);
       return;
     }
+    if (isRunning && phase === 'break') return;
     soundscape.startAmbient(preset, ambientVolume / 100);
     setPreviewingPreset(preset);
     previewTimerRef.current = window.setTimeout(() => {
@@ -264,6 +274,97 @@ export const FocusPage: React.FC = () => {
               aria-hidden="true"
               className="pointer-events-none absolute h-[460px] w-[460px] rounded-full bg-gradient-to-tr from-sage-300/30 via-amber-100/25 to-sky-200/30 blur-3xl animate-breathe-slow"
             />
+
+            <button
+              type="button"
+              onClick={() => setFocusSettingsOpen((open) => !open)}
+              aria-label="Focus sound settings"
+              aria-expanded={focusSettingsOpen}
+              aria-controls="immersive-focus-settings"
+              title="Focus sound settings"
+              className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-subtle bg-canvas-card text-ink-700 shadow-bloom-sm transition-colors hover:bg-canvas-subtle bloom-focus"
+            >
+              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            <AnimatePresence>
+              {focusSettingsOpen ? (
+                <motion.aside
+                  id="immersive-focus-settings"
+                  role="region"
+                  aria-label="Focus sound settings"
+                  initial={{ opacity: 0, x: 12, scale: 0.98 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0, x: 8, scale: 0.98 }}
+                  transition={SPRING_GENTLE}
+                  className="absolute right-4 top-[calc(env(safe-area-inset-top)+4.5rem)] z-30 max-h-[calc(100dvh-7rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-organic-lg border border-border-subtle bg-canvas-card p-4 text-left shadow-bloom-lg"
+                >
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="font-serif text-lg font-medium text-ink-900">
+                        Sound settings
+                      </h2>
+                      <p className="text-xs text-ink-500">
+                        Adjust your sound without leaving focus.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFocusSettingsOpen(false)}
+                      aria-label="Close focus sound settings"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle bloom-focus"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {AMBIENT_PRESETS.map((preset) => {
+                      const Icon = preset.icon;
+                      const active = ambientPreset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => handleSelectAmbient(preset.id)}
+                          aria-pressed={active}
+                          className={cn(
+                            'flex min-h-11 items-center gap-2 rounded-xl border px-2.5 text-left text-xs font-medium transition-colors bloom-focus',
+                            active
+                              ? 'border-sage-500 bg-sage-50 text-sage-700'
+                              : 'border-border-subtle bg-canvas-subtle/60 text-ink-700 hover:border-sage-300'
+                          )}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="leading-tight">{preset.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <label htmlFor="focus-sound-intensity" className="font-medium text-ink-700">
+                        Sound intensity
+                      </label>
+                      <span className="font-mono text-ink-500">{ambientVolume}%</span>
+                    </div>
+                    <Slider
+                      id="focus-sound-intensity"
+                      value={[ambientVolume]}
+                      min={5}
+                      max={100}
+                      step={5}
+                      aria-label="Focus sound intensity"
+                      onValueChange={([value]) => {
+                        setAmbientVolume(value);
+                        soundscape.setVolume(value / 100);
+                      }}
+                    />
+                  </div>
+                </motion.aside>
+              ) : null}
+            </AnimatePresence>
 
             <div className="relative z-10 flex max-w-xl w-full flex-col items-center text-center space-y-7">
               <PebbleBadge tone="sage" className="px-4 py-1.5">
@@ -335,6 +436,7 @@ export const FocusPage: React.FC = () => {
                     onClick={() => {
                       setIsRunning(false);
                       setImmersiveStage(false);
+                      setFocusSettingsOpen(false);
                       soundscape.stopAmbient();
                       setJustCompleted(true);
                       setPhase('focus');
@@ -538,7 +640,7 @@ export const FocusPage: React.FC = () => {
                     <div>
                       <label
                         htmlFor="focus-before-break"
-                        className="mb-1.5 block text-xs font-medium text-ink-700"
+                        className="mb-1.5 flex min-h-10 items-end text-xs font-medium leading-snug text-ink-700"
                       >
                         Focus before break (min)
                       </label>
@@ -560,7 +662,7 @@ export const FocusPage: React.FC = () => {
                     <div>
                       <label
                         htmlFor="break-length"
-                        className="mb-1.5 block text-xs font-medium text-ink-700"
+                        className="mb-1.5 flex min-h-10 items-end text-xs font-medium leading-snug text-ink-700"
                       >
                         Break length (min)
                       </label>
