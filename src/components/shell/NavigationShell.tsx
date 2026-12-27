@@ -9,6 +9,7 @@ import {
   Feather,
   Frame,
   HeartHandshake,
+  MoreHorizontal,
   Palette,
   Search,
   Sprout,
@@ -45,6 +46,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'library', label: 'Library', shortcut: '9', icon: BookOpen },
 ];
 
+const MOBILE_PRIMARY_ROUTES: BloomRoute[] = ['today', 'journal', 'calendar', 'health', 'focus'];
+
 export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const activeRoute = useBloomStore((s) => s.activeRoute);
   const setRoute = useBloomStore((s) => s.setRoute);
@@ -60,9 +63,11 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
   const setCloudModalOpen = useBloomStore((s) => s.setCloudModalOpen);
   const cloudUserId = useBloomStore((s) => s.cloudUserId);
   const cloudSyncStatus = useBloomStore((s) => s.cloudSyncStatus);
+  const [moreOpen, setMoreOpen] = React.useState(false);
 
   const levelInfo = getLevelInfo(xp);
   const isFocusImmersion = activeRoute === 'focus';
+  const secondaryNavItems = NAV_ITEMS.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.id));
 
   // Global keyboard shortcuts (Cmd/Ctrl+K, 1..7 navigation, Cmd/Ctrl+J companion)
   React.useEffect(() => {
@@ -98,8 +103,17 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setCommandOpen, setCompanionOpen, setRoute]);
 
+  React.useEffect(() => {
+    if (!moreOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [moreOpen]);
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       {/* Skip to main content for screen readers & keyboard users */}
       <a
         href="#bloom-main"
@@ -168,7 +182,10 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setRoute(item.id)}
+                  onClick={() => {
+                    setRoute(item.id);
+                    setMoreOpen(false);
+                  }}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
                     'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 2xl:px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer bloom-focus',
@@ -247,7 +264,7 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
               aria-label={soundEnabled ? 'Mute gentle chimes' : 'Enable gentle chimes'}
               aria-pressed={soundEnabled}
               title={soundEnabled ? 'Organic chimes enabled' : 'Organic chimes muted'}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900 cursor-pointer bloom-focus"
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900 cursor-pointer bloom-focus sm:inline-flex"
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
@@ -273,11 +290,11 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
               onClick={() => setThemeStudioOpen(true)}
               aria-label="Open Theme Wardrobe"
               title={`Theme: ${THEME_REGISTRY[theme]?.name ?? 'Avocado Picnic'} (Click to switch themes & wallpapers)`}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-canvas-subtle/85 px-3 text-xs font-medium text-ink-800 transition-colors hover:border-sage-300 hover:bg-sage-50 cursor-pointer bloom-focus"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-canvas-subtle/85 px-2 text-xs font-medium text-ink-800 transition-colors hover:border-sage-300 hover:bg-sage-50 cursor-pointer bloom-focus sm:px-3"
             >
               <Palette className="h-3.5 w-3.5 shrink-0 text-sage-600" />
               <span className="hidden sm:inline whitespace-nowrap">Themes</span>
-              <span className="flex shrink-0 -space-x-1" aria-hidden="true">
+              <span className="hidden shrink-0 -space-x-1 sm:flex" aria-hidden="true">
                 {(THEME_REGISTRY[theme]?.swatches ?? ['#F6F9EB', '#508641'])
                   .slice(1, 4)
                   .map((hex, i) => (
@@ -296,7 +313,7 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
       {/* Main Content Sanctuary */}
       <main
         id="bloom-main"
-        className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-3.5 pb-28 pt-5 sm:px-6 lg:pb-14"
+        className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-3.5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:pb-14"
       >
         {children}
       </main>
@@ -304,21 +321,24 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
       {/* Mobile & Tablet Floating Bottom Dock */}
       <nav
         aria-label="Mobile navigation dock"
-        className="fixed bottom-3 left-3 right-3 z-40 xl:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] xl:hidden"
       >
-        <div className="mx-auto flex max-w-lg items-center justify-around overflow-x-auto rounded-full border border-border-subtle bg-canvas-card/95 px-2 py-1.5 backdrop-blur-md shadow-bloom-lg">
-          {NAV_ITEMS.map((item) => {
+        <div className="relative mx-auto grid w-full max-w-5xl grid-cols-6 items-center gap-1 rounded-[26px] border border-border-subtle bg-canvas-card/95 px-2 py-1.5 shadow-bloom-lg backdrop-blur-md md:grid-cols-9">
+          {NAV_ITEMS.filter((item) => MOBILE_PRIMARY_ROUTES.includes(item.id)).map((item) => {
             const Icon = item.icon;
             const isActive = activeRoute === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setRoute(item.id)}
+                onClick={() => {
+                  setRoute(item.id);
+                  setMoreOpen(false);
+                }}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={item.label}
                 className={cn(
-                  'relative flex min-h-[44px] min-w-[48px] flex-col items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer bloom-focus',
+                  'relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-full px-1 py-1 text-[10px] font-medium transition-colors cursor-pointer bloom-focus sm:text-[11px] md:min-h-12',
                   isActive ? 'text-sage-600' : 'text-ink-500'
                 )}
               >
@@ -330,7 +350,84 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
                   />
                 ) : null}
                 <Icon className="relative z-10 h-4 w-4" />
-                <span className="relative z-10 mt-0.5">{item.label}</span>
+                <span className="relative z-10 mt-0.5 truncate">{item.label}</span>
+              </button>
+            );
+          })}
+
+          <div className="relative md:hidden">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((open) => !open)}
+              aria-label="More sections"
+              aria-expanded={moreOpen}
+              aria-controls="mobile-more-navigation"
+              className={cn(
+                'relative flex min-h-11 w-full flex-col items-center justify-center rounded-full px-1 py-1 text-[10px] font-medium transition-colors cursor-pointer bloom-focus sm:text-[11px]',
+                moreOpen ? 'text-sage-600' : 'text-ink-500'
+              )}
+            >
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              <span className="mt-0.5">More</span>
+            </button>
+            {moreOpen ? (
+              <div
+                id="mobile-more-navigation"
+                aria-label="More app sections"
+                className="absolute bottom-[calc(100%+0.75rem)] right-0 grid w-52 grid-cols-2 gap-1 rounded-2xl border border-border-subtle bg-canvas-card/98 p-2 shadow-bloom-lg backdrop-blur-md"
+              >
+                {secondaryNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeRoute === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setRoute(item.id);
+                        setMoreOpen(false);
+                      }}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={cn(
+                        'flex min-h-11 items-center gap-2 rounded-xl px-2.5 text-left text-xs font-medium transition-colors cursor-pointer bloom-focus',
+                        isActive
+                          ? 'bg-sage-100 text-sage-700'
+                          : 'text-ink-600 hover:bg-canvas-subtle hover:text-ink-900'
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+
+          {NAV_ITEMS.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.id)).map((item) => {
+            const Icon = item.icon;
+            const isActive = activeRoute === item.id;
+            return (
+              <button
+                key={`tablet-${item.id}`}
+                type="button"
+                onClick={() => setRoute(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={item.label}
+                className={cn(
+                  'relative hidden min-h-12 min-w-0 flex-col items-center justify-center rounded-full px-1 py-1 text-[11px] font-medium transition-colors cursor-pointer bloom-focus md:flex',
+                  isActive ? 'text-sage-600' : 'text-ink-500'
+                )}
+              >
+                {isActive ? (
+                  <motion.span
+                    layoutId="bloom-mobile-nav"
+                    transition={SPRING_TACTILE}
+                    className="absolute inset-0 rounded-full bg-sage-100/80"
+                  />
+                ) : null}
+                <Icon className="relative z-10 h-4 w-4" />
+                <span className="relative z-10 mt-0.5 truncate">{item.label}</span>
               </button>
             );
           })}

@@ -6,6 +6,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
+      '/api/ollama': {
+        target: 'http://127.0.0.1:11434',
+        changeOrigin: true,
+        rewrite: (requestPath) => requestPath.replace(/^\/api\/ollama/, ''),
+      },
       '/api/push': {
         target: 'http://127.0.0.1:5174',
         changeOrigin: true,

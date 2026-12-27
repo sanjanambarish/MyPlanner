@@ -22,3 +22,18 @@ Bloomday is a calm, tactile, emotionally intelligent digital life companion buil
 npm install
 npm run dev
 ```
+
+## Pip — Local AI Agent
+
+Pip can use the local Qwen3 8B model through Ollama to answer questions about Bloomday and perform supported actions such as adding or completing tasks (including assigning due dates), changing sections, adding or completing habits, logging water, updating mood or energy, setting an intention, changing the theme, and opening Focus mode.
+
+1. Install [Ollama](https://ollama.com/download).
+2. Download the model once:
+
+   ```bash
+   ollama pull qwen3:8b
+   ```
+
+3. Start Bloomday with `npm run dev`. Ollama must be running on the same computer as the Vite development server.
+
+Pip’s model requests stay on that computer. Voice transcription uses the browser’s speech recognition support, which may rely on the browser’s speech service and is not the local Qwen model. For phone or tablet testing on the same trusted network, start Vite with `npm run dev -- --host 0.0.0.0`; the Vite proxy sends Pip’s requests to Ollama on the host computer. Do not expose the development server to an untrusted network. A deployed app needs a server-side proxy to Ollama; the development proxy is not included in production builds.

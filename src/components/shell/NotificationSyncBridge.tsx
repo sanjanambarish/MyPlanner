@@ -73,7 +73,7 @@ export const NotificationSyncBridge: React.FC = () => {
             : `Gentle reminder for your ${task.durationMin}m task.`,
           time: task.reminderTime,
           frequency: 'once',
-          targetDate: task.createdAt,
+          targetDate: task.dueDate ?? task.createdAt,
           route: 'today',
         });
       }

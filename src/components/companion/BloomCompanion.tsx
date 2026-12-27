@@ -1,9 +1,12 @@
 import * as React from 'react';
+import { format } from 'date-fns';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CalendarClock,
   Droplets,
   Heart,
+  Mic,
+  MicOff,
   Send,
   Sparkles,
   Sprout,
@@ -14,58 +17,74 @@ import { formatHour } from '@/lib/utils';
 import { SPRING_GENTLE } from '@/lib/motion';
 import { Button } from '@/components/ui/Button';
 import { Input, PebbleBadge } from '@/components/ui/Inputs';
+import { runPipAgent, type PipConversationMessage } from '@/lib/pipAgent';
 
 interface CompanionNote {
   id: string;
   sender: 'bloomday' | 'user';
   text: string;
-  actionLabel?: string;
-  onAction?: () => void;
 }
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+
+interface SpeechRecognitionErrorLike {
+  error: string;
+}
+
+interface SpeechRecognizer {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognizer;
 
 export const BloomCompanion: React.FC = () => {
   const open = useBloomStore((s) => s.companionOpen);
   const setOpen = useBloomStore((s) => s.setCompanionOpen);
   const userName = useBloomStore((s) => s.userName);
   const tasks = useBloomStore((s) => s.tasks);
-  const habits = useBloomStore((s) => s.habits);
   const mood = useBloomStore((s) => s.mood);
   const energyLevel = useBloomStore((s) => s.energyLevel);
   const waterMl = useBloomStore((s) => s.waterMl);
   const waterGoalMl = useBloomStore((s) => s.waterGoalMl);
   const events = useBloomStore((s) => s.events);
-  const goals = useBloomStore((s) => s.goals);
-  const monthlyIncome = useBloomStore((s) => s.monthlyIncome);
-  const monthlySavingsGoal = useBloomStore((s) => s.monthlySavingsGoal);
-  const noSpendDays = useBloomStore((s) => s.noSpendDays);
-  const investments = useBloomStore((s) => s.investments);
-  const moneyTransactions = useBloomStore((s) => s.moneyTransactions);
-  const budgetPulse = useBloomStore((s) => s.budgetPulse);
-  const journalReflection = useBloomStore((s) => s.journalReflection);
-  const visionPins = useBloomStore((s) => s.visionPins);
-
-  const addWater = useBloomStore((s) => s.addWater);
-  const sproutSuggestedActionToToday = useBloomStore((s) => s.sproutSuggestedActionToToday);
-  const setRoute = useBloomStore((s) => s.setRoute);
 
   const [prompt, setPrompt] = React.useState('');
   const [notes, setNotes] = React.useState<CompanionNote[]>([]);
+  const [isSending, setIsSending] = React.useState(false);
+  const [isListening, setIsListening] = React.useState(false);
+  const [voiceError, setVoiceError] = React.useState<string | null>(null);
+  const isSendingRef = React.useRef(false);
+  const speechRecognizerRef = React.useRef<SpeechRecognizer | null>(null);
 
-  const remainingTasks = tasks.filter((t) => !t.completed);
+  const todayISO = format(new Date(), 'yyyy-MM-dd');
+  const remainingTasks = tasks.filter(
+    (task) => !task.completed && (!task.dueDate || task.dueDate <= todayISO)
+  );
   const todayEvents = events
     .filter((e) => e.dayOffset === 0)
     .toSorted((a, b) => a.startHour - b.startHour);
-  const topGoal = goals[0];
 
   // Initialize gentle context-aware opening reflection
   React.useEffect(() => {
     if (notes.length > 0) return;
     const nextBlock = todayEvents[0];
+    const moodSummary = mood ? `You’re feeling ${mood}` : 'Your mood check-in is still open';
+    const energySummary =
+      energyLevel === null ? 'your energy is not logged yet' : `your energy is ${energyLevel}%`;
     setNotes([
       {
         id: 'welcome',
         sender: 'bloomday',
-        text: `Hello ${userName}. You’re feeling ${mood} with ${energyLevel}% inner battery today. You have ${remainingTasks.length} gentle tasks open, ${waterMl}ml of ${waterGoalMl}ml hydrated, and ${
+        text: `Hello ${userName.trim() || 'there'}. ${moodSummary}, and ${energySummary}. You have ${remainingTasks.length} gentle tasks open, ${waterMl}ml of ${waterGoalMl}ml hydrated, and ${
           nextBlock ? `“${nextBlock.title}” on your rhythm at ${formatHour(nextBlock.startHour)}` : 'an open calendar ahead'
         }. How can I lighten or clarify your day?`,
       },
@@ -81,125 +100,104 @@ export const BloomCompanion: React.FC = () => {
     todayEvents,
   ]);
 
-  const craftContextualReply = (query: string): CompanionNote => {
-    const q = query.toLowerCase();
-
-    if (q.includes('afternoon') || q.includes('overwhelm') || q.includes('lighten') || q.includes('mood')) {
-      const essential = remainingTasks.find((t) => t.essential) ?? remainingTasks[0];
-      return {
-        id: `b-${Date.now()}`,
-        sender: 'bloomday',
-        text:
-          mood === 'tired' || mood === 'tender' || (energyLevel !== null && energyLevel < 60)
-            ? `Since your energy is ${energyLevel === null ? 'not logged' : `softer (${energyLevel}%)`} and today feels ${mood ?? 'unchecked'}, let’s protect your peace: focus solely on “${
-                essential?.title ?? 'resting deeply'
-              }” and treat every non-essential item as optional.`
-            : `Your pace looks steady! You have ${todayEvents.length} blocks scheduled today. Keep a 15-minute screen-free buffer after your next session and sip 250ml of water (${
-                waterGoalMl - waterMl > 0 ? `${waterGoalMl - waterMl}ml left for today` : 'goal already met!'
-              }).`,
-        actionLabel: 'Log 250ml Water Sip',
-        onAction: () => addWater(250),
-      };
-    }
-
-    if (q.includes('goal') || q.includes('grow') || q.includes('next step')) {
-      return {
-        id: `b-${Date.now()}`,
-        sender: 'bloomday',
-        text: topGoal
-          ? `Your “${topGoal.title}” plant is at ${topGoal.progress}% growth, anchored to “${topGoal.why}”. A calm 20-minute move you can make right now: ${topGoal.suggestedAction}.`
-          : 'Your conservatory is ready whenever you want to plant a new seasonal goal.',
-        actionLabel: topGoal ? 'Sprout Step to Today' : undefined,
-        onAction: topGoal ? () => sproutSuggestedActionToToday(topGoal.id) : undefined,
-      };
-    }
-
-    if (
-      q.includes('money') ||
-      q.includes('saving') ||
-      q.includes('invest') ||
-      q.includes('spend') ||
-      q.includes('income') ||
-      q.includes('budget')
-    ) {
-      const savedTotal = moneyTransactions
-        .filter((t) => t.type === 'savings')
-        .reduce((a, b) => a + b.amount, 0);
-      const portfolioTotal = investments.reduce((a, b) => a + b.balance, 0);
-      return {
-        id: `b-${Date.now()}`,
-        sender: 'bloomday',
-        text: `Abundance Pulse: On ₹${monthlyIncome.toLocaleString(
-          'en-IN'
-        )}/mo income, you’ve tucked away ₹${savedTotal.toLocaleString(
-          'en-IN'
-        )} toward your ₹${monthlySavingsGoal.toLocaleString(
-          'en-IN'
-        )} savings goal, logged ${noSpendDays.length} No-Spend Days this month, and grown your Investments Grove to ₹${portfolioTotal.toLocaleString(
-          'en-IN'
-        )}!`,
-        actionLabel: 'Open Money Sanctuary',
-        onAction: () => {
-          setRoute('money');
-          setOpen(false);
-        },
-      };
-    }
-
-    if (q.includes('journal') || q.includes('vision') || q.includes('pulse')) {
-      const remainingBudget = budgetPulse.monthlyGentleCap - budgetPulse.spentSoFar;
-      const pinHighlight = visionPins[0]?.title ?? 'your sanctuary';
-      return {
-        id: `b-${Date.now()}`,
-        sender: 'bloomday',
-        text: `Holistic Pulse: You have ₹${remainingBudget.toLocaleString(
-          'en-IN'
-        )} comfortably remaining in your monthly rhythm (${budgetPulse.joyAllocation}). Your journal notes gratitude for “${journalReflection.slice(
-          0,
-          68
-        )}…”, aligning beautifully with “${pinHighlight}” on your Vision Wall.`,
-        actionLabel: 'Visit Vision Wall',
-        onAction: () => {
-          setRoute('vision');
-          setOpen(false);
-        },
-      };
-    }
-
-    // Default holistic synthesis across all 9 domains
-    const tendedHabits = habits.filter((h) => h.completedToday).length;
-    return {
-      id: `b-${Date.now()}`,
-      sender: 'bloomday',
-      text: `Looking across your whole sanctuary: ${
-        tasks.length - remainingTasks.length
-      }/${tasks.length} tasks and ${tendedHabits}/${habits.length} daily roots are tended, hydration sits at ${Math.round(
-        (waterMl / waterGoalMl) * 100
-      )}%, and your top dream “${
-        topGoal?.title ?? 'Unhurried Craft'
-      }” is thriving. Would you like to step into Focus Sanctuary for 15 quiet minutes?`,
-      actionLabel: 'Open Focus Sanctuary',
-      onAction: () => {
-        setRoute('focus');
-        setOpen(false);
-      },
-    };
-  };
-
   const handleSend = (textToSend?: string) => {
     const clean = (textToSend ?? prompt).trim();
-    if (!clean) return;
+    if (!clean || isSendingRef.current) return;
 
     const userMsg: CompanionNote = {
       id: `u-${Date.now()}`,
       sender: 'user',
       text: clean,
     };
-    const reply = craftContextualReply(clean);
+    const history: PipConversationMessage[] = notes.slice(-8).map((note) => ({
+      role: note.sender === 'user' ? 'user' : 'assistant',
+      content: note.text,
+    }));
 
-    setNotes((prev) => [...prev, userMsg, reply]);
-    if (!textToSend) setPrompt('');
+    isSendingRef.current = true;
+    setIsSending(true);
+    setVoiceError(null);
+    setNotes((prev) => [...prev, userMsg]);
+    setPrompt('');
+
+    void runPipAgent(clean, history)
+      .then((response) => {
+        setNotes((prev) => [
+          ...prev,
+          { id: `b-${Date.now()}`, sender: 'bloomday', text: response },
+        ]);
+      })
+      .catch((error: unknown) => {
+        const message =
+          error instanceof Error ? error.message : 'Pip could not finish that request. Please try again.';
+        setNotes((prev) => [
+          ...prev,
+          { id: `b-${Date.now()}`, sender: 'bloomday', text: message },
+        ]);
+      })
+      .finally(() => {
+        isSendingRef.current = false;
+        setIsSending(false);
+      });
   };
+
+  const toggleVoiceInput = () => {
+    if (isListening) {
+      speechRecognizerRef.current?.stop();
+      return;
+    }
+
+    const browserWindow = window as typeof window & {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    const SpeechRecognition =
+      browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setVoiceError('Voice input is not supported in this browser. You can still type to Pip.');
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript.trim();
+      if (transcript) handleSend(transcript);
+    };
+    recognition.onerror = (event) => {
+      setVoiceError(
+        event.error === 'not-allowed'
+          ? 'Microphone access was blocked. Allow microphone access to use voice input.'
+          : `Voice input failed (${event.error}). Please try again or type to Pip.`
+      );
+      setIsListening(false);
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+      speechRecognizerRef.current = null;
+    };
+
+    speechRecognizerRef.current = recognition;
+    setVoiceError(null);
+    setIsListening(true);
+    try {
+      recognition.start();
+    } catch {
+      speechRecognizerRef.current = null;
+      setIsListening(false);
+      setVoiceError('Could not start voice input. Please try again.');
+    }
+  };
+
+  React.useEffect(
+    () => () => {
+      speechRecognizerRef.current?.stop();
+    },
+    []
+  );
 
   return (
     <AnimatePresence>
@@ -219,10 +217,10 @@ export const BloomCompanion: React.FC = () => {
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: '100%', opacity: 0 }}
             transition={SPRING_GENTLE}
-            className="fixed bottom-3 right-3 top-3 z-50 flex w-[calc(100%-1.5rem)] max-w-md flex-col overflow-hidden rounded-organic-xl border border-border-subtle bg-canvas-card shadow-bloom-lg"
+            className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden border border-border-subtle bg-canvas-card pb-[env(safe-area-inset-bottom)] shadow-bloom-lg sm:inset-y-3 sm:right-3 sm:left-auto sm:h-auto sm:w-[min(calc(100vw-1.5rem),28rem)] sm:rounded-organic-xl md:w-[min(34rem,48vw)]"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-border-subtle bg-gradient-to-r from-sage-50/90 to-peach-50/60 px-5 py-4">
+            <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-gradient-to-r from-sage-50/90 to-peach-50/60 px-4 py-3.5 sm:px-5 sm:py-4">
               <div className="flex items-center gap-3">
                 <img
                   src="/penguin-companion.jpg"
@@ -231,10 +229,10 @@ export const BloomCompanion: React.FC = () => {
                 />
                 <div>
                   <h2 className="font-serif text-lg font-medium text-ink-900">
-                    Pip · Bloomday Companion
+                    Pip
                   </h2>
                   <p className="text-[11px] text-ink-500">
-                    Aware of tasks, mood, health, goals, budget & vision
+                    Local Qwen3 · Ollama
                   </p>
                 </div>
               </div>
@@ -249,7 +247,7 @@ export const BloomCompanion: React.FC = () => {
             </div>
 
             {/* Live Context Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border-subtle/70 px-4 py-2.5 bg-canvas-subtle/40">
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-border-subtle/70 bg-canvas-subtle/40 px-4 py-2.5">
               <PebbleBadge tone="sage">
                 <Heart className="h-3 w-3" /> {mood}
               </PebbleBadge>
@@ -265,7 +263,7 @@ export const BloomCompanion: React.FC = () => {
             </div>
 
             {/* Conversation Stream */}
-            <div className="flex-1 space-y-3.5 overflow-y-auto p-5">
+            <div className="flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
               {notes.map((note) => (
                 <motion.div
                   key={note.id}
@@ -278,33 +276,34 @@ export const BloomCompanion: React.FC = () => {
                   }
                 >
                   <p>{note.text}</p>
-                  {note.actionLabel && note.onAction ? (
-                    <Button
-                      variant="surface"
-                      size="sm"
-                      onClick={note.onAction}
-                      className="h-8 text-xs"
-                    >
-                      {note.actionLabel}
-                    </Button>
-                  ) : null}
                 </motion.div>
               ))}
+              {isSending ? (
+                <div
+                  className="mr-auto flex max-w-[90%] items-center gap-2 rounded-organic-md border border-border-subtle bg-canvas-subtle/65 px-4 py-3 text-sm text-ink-500"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <Sparkles className="h-4 w-4 animate-pulse text-sage-600" />
+                  Pip is thinking…
+                </div>
+              ) : null}
             </div>
 
             {/* Gentle 1-Tap Suggestion Chips */}
-            <div className="border-t border-border-subtle/70 bg-canvas-subtle/30 px-4 py-2.5">
+            <div className="border-t border-border-subtle/70 bg-canvas-subtle/30 px-3 py-2.5 sm:px-4">
               <div className="flex flex-wrap gap-1.5 mb-2.5">
                 {[
-                  'Lighten my afternoon',
-                  'Suggest a goal step',
-                  'Holistic budget & vision pulse',
+                  'Add a task to my list',
+                  'What should I focus on?',
+                  'How much water have I had?',
                 ].map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
                     onClick={() => handleSend(suggestion)}
-                    className="rounded-full border border-border-subtle bg-canvas-card px-3 py-1 text-xs text-ink-700 hover:border-sage-400 hover:bg-sage-50 transition-colors cursor-pointer bloom-focus"
+                    disabled={isSending}
+                    className="min-h-9 rounded-full border border-border-subtle bg-canvas-card px-3 py-1 text-xs text-ink-700 transition-colors hover:border-sage-400 hover:bg-sage-50 disabled:opacity-50 cursor-pointer bloom-focus"
                   >
                     {suggestion}
                   </button>
@@ -314,21 +313,51 @@ export const BloomCompanion: React.FC = () => {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleSend();
+                  void handleSend();
                 }}
                 className="flex items-center gap-2"
               >
                 <Input
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="Whisper a thought or ask for calm clarity..."
+                  placeholder={isListening ? 'Listening…' : 'Ask Pip to do something…'}
                   aria-label="Message Bloomday Companion"
-                  className="h-10 text-xs"
+                  className="h-11 min-w-0 flex-1 text-base sm:text-sm"
+                  disabled={isSending}
                 />
-                <Button type="submit" size="icon" aria-label="Send message" className="h-10 w-10 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  disabled={isSending}
+                  aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+                  aria-pressed={isListening}
+                  title={isListening ? 'Stop listening' : 'Speak to Pip'}
+                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors disabled:opacity-50 bloom-focus ${
+                    isListening
+                      ? 'border-peach-300 bg-peach-100 text-peach-600'
+                      : 'border-border-subtle bg-canvas-card text-ink-600 hover:bg-canvas-subtle'
+                  }`}
+                >
+                  {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+                <Button
+                  type="submit"
+                  size="icon"
+                  aria-label="Send message"
+                  disabled={isSending || !prompt.trim()}
+                  className="h-11 w-11 shrink-0"
+                >
                   <Send className="h-4 w-4" />
                 </Button>
               </form>
+              {voiceError ? (
+                <p className="mt-2 text-xs text-peach-600" role="alert">
+                  {voiceError}
+                </p>
+              ) : null}
+              <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
+                Voice recognition is provided by your browser. Pip’s chat runs on local Ollama.
+              </p>
             </div>
           </motion.aside>
         </>

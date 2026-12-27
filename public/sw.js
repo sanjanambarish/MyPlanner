@@ -1,4 +1,5 @@
-const CACHE_NAME = 'bloomday-offline-v2';
+const CACHE_PREFIX = 'bloomday-offline-';
+const CACHE_NAME = 'bloomday-offline-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -8,7 +9,18 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    Promise.all([
+      self.clients.claim(),
+      caches.keys().then((cacheNames) =>
+        Promise.all(
+          cacheNames
+            .filter((cacheName) => cacheName.startsWith(CACHE_PREFIX) && cacheName !== CACHE_NAME)
+            .map((cacheName) => caches.delete(cacheName))
+        )
+      ),
+    ])
+  );
 });
 
 // Receive real Web Push notifications EVEN WHEN THE APP TAB IS CLOSED!
@@ -93,17 +105,18 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   if (event.request.url.includes('/api/')) return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetched = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || fetched;
-    })
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          return caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(event.request, response.clone()))
+            .then(() => response, () => response);
+        }
+        return response;
+      })
+      .catch(() =>
+        caches.match(event.request).then((cached) => cached ?? Response.error())
+      )
   );
 });

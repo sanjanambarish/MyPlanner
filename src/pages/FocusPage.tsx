@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { format } from 'date-fns';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
@@ -51,6 +52,7 @@ export const FocusPage: React.FC = () => {
   const focusSessionsCompleted = useBloomStore((s) => s.focusSessionsCompleted);
   const soundEnabled = useBloomStore((s) => s.soundEnabled);
   const theme = useBloomStore((s) => s.theme);
+  const todayISO = format(new Date(), 'yyyy-MM-dd');
 
   const [selectedMinutes, setSelectedMinutes] = React.useState(25);
   const [secondsLeft, setSecondsLeft] = React.useState(25 * 60);
@@ -60,8 +62,8 @@ export const FocusPage: React.FC = () => {
   const [ambientVolume, setAmbientVolume] = React.useState(45);
   const [justCompleted, setJustCompleted] = React.useState(false);
 
-  const activeTask =
-    tasks.find((t) => t.id === focusTaskId) ?? tasks.find((t) => !t.completed) ?? null;
+  const openTasks = tasks.filter((task) => !task.completed && (!task.dueDate || task.dueDate <= todayISO));
+  const activeTask = tasks.find((task) => task.id === focusTaskId) ?? openTasks[0] ?? null;
 
   // Countdown tick
   React.useEffect(() => {

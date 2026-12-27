@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import {
   BookOpen,
   Check,
-  Frame,
+  Compass,
   ImagePlus,
   Pin,
   Plus,
@@ -153,6 +153,7 @@ export const VisionBoardPage: React.FC = () => {
   const pushToast = useBloomStore((s) => s.pushToast);
 
   const boardRef = React.useRef<HTMLDivElement>(null);
+  const canvasRef = React.useRef<HTMLDivElement>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [pinType, setPinType] = React.useState<VisionPin['type']>('polaroid');
   const [title, setTitle] = React.useState('');
@@ -210,7 +211,7 @@ export const VisionBoardPage: React.FC = () => {
                   setSelectedImageUrl(cdnUrl);
                   pushToast({
                     title: 'Photo saved to your cloud gallery!',
-                    subtitle: 'Ready to pin onto your Vision Wall.',
+                    subtitle: 'Ready to place into your dream atlas.',
                     tone: 'sage',
                   });
                 }
@@ -258,55 +259,90 @@ export const VisionBoardPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-sage-600">
-            <Frame className="h-3.5 w-3.5" />
-            <span>Tactile Linen Atelier</span>
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-sage-600">
+            <Compass className="h-3.5 w-3.5" />
+            <span>Your personal dream atlas</span>
           </div>
-          <h1 className="mt-1 font-serif text-3xl font-medium text-ink-900">
-            Living Vision Wall
+          <h1 className="mt-1 font-serif text-3xl font-medium text-ink-900 sm:text-4xl">
+            A Map of Your Becoming
           </h1>
           <p className="mt-1 text-sm text-ink-500">
-            Drag Polaroids, notes, and season compasses freely—every card pins with soft physics.
+            Pin the places, feelings, and little futures you want to find your way toward.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {theme === 'capybara' ? (
             <Button variant="soft" size="sm" onClick={loadCapybaraVisionPack}>
-              <Sparkles className="h-3.5 w-3.5 text-sage-600" /> Load Capybara Pack
+              <Sparkles className="h-3.5 w-3.5 text-sage-600" /> Find Capybara Stars
             </Button>
           ) : (
             <Button variant="soft" size="sm" onClick={loadAvocadoVisionPack}>
-              <Sparkles className="h-3.5 w-3.5 text-sage-600" /> Load Avocado Pack
+              <Sparkles className="h-3.5 w-3.5 text-sage-600" /> Find Avocado Stars
             </Button>
           )}
           <Button onClick={() => setDialogOpen(true)}>
-            <Plus className="h-4 w-4" /> Pin Inspiration
+            <Plus className="h-4 w-4" /> Pin a Wish
           </Button>
         </div>
       </div>
 
-      {/* Interactive Physics Pinboard (Desktop Free-Canvas + Mobile Responsive Flow) */}
+      {/* Constellation atlas (desktop free-canvas + mobile wish trail) */}
       <div
         ref={boardRef}
-        className="atelier-linen relative min-h-[580px] w-full overflow-hidden rounded-organic-xl border border-border-strong/60 p-5 shadow-inner"
+        className="dream-atlas relative min-h-[440px] w-full overflow-hidden rounded-organic-xl border border-white/10 p-5 shadow-[0_28px_80px_-35px_rgba(9,18,28,0.72)] sm:p-7 md:min-h-[590px]"
       >
-        {/* Subtle Corner Label */}
-        <div className="mb-4 flex items-center justify-between md:mb-0">
-          <PebbleBadge tone="neutral" className="bg-canvas-card/85 backdrop-blur-sm">
-            <Pin className="h-3 w-3 text-peach-500" /> Drag cards anywhere on the linen wall
-          </PebbleBadge>
+        <div className="relative z-20 mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.2em] text-[#E9D6A8]">
+            <Sparkles className="h-3.5 w-3.5 text-[#F3D58B]" />
+            <span>Night sky, made yours</span>
+            <span className="text-white/35">·</span>
+            <span>{visionPins.length} {visionPins.length === 1 ? 'star' : 'stars'} gathered</span>
+          </div>
+          {visionPins.length > 0 ? (
+            <span className="hidden items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.15em] text-white/50 md:inline-flex">
+              <Pin className="h-3 w-3" /> Drag to rearrange your sky
+            </span>
+          ) : null}
         </div>
 
-        {/* Mobile Stacked Grid (< md) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:hidden">
+        {visionPins.length === 0 ? (
+          <div className="relative z-10 flex min-h-[350px] flex-col items-center justify-center px-4 pb-8 text-center">
+            <div className="atlas-empty-orbit relative mb-5 flex h-28 w-28 items-center justify-center rounded-full">
+              <div className="absolute inset-2 rounded-full border border-[#E9D6A8]/20" />
+              <div className="absolute inset-6 rounded-full border border-dashed border-[#E9D6A8]/25" />
+              <Sparkles aria-hidden="true" className="h-9 w-9 text-[#F4D991]" />
+            </div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#E9D6A8]/75">
+              Your first star is waiting
+            </p>
+            <h2 className="mt-2 font-serif text-2xl text-[#FFF7E8]">
+              What future keeps calling you?
+            </h2>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#D5DFE4]/70">
+              Pin a picture, a small hope, or a feeling you want more of. We’ll give it a place in
+              your sky.
+            </p>
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={() => setDialogOpen(true)}
+              className="mt-5 border border-[#F2D99C]/35 bg-[#F2D99C]/10 text-[#FFF3D7] hover:bg-[#F2D99C]/20"
+            >
+              <Plus className="h-4 w-4" /> Place your first star
+            </Button>
+          </div>
+        ) : null}
+
+        {/* Mobile wish trail */}
+        <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 md:hidden', visionPins.length === 0 && 'hidden')}>
           {visionPins.map((pin) => (
             <div
               key={pin.id}
               className={cn(
-                'relative rounded-organic-md border p-3.5 shadow-bloom-md',
+                'relative rounded-organic-md border p-3.5 shadow-[0_12px_34px_-18px_rgba(5,15,25,0.8)]',
                 pin.type === 'polaroid'
-                  ? 'bg-canvas-card border-border-subtle'
+                  ? 'border-white/30 bg-[#FFF9ED]'
                   : STICKY_BG[pin.tone]
               )}
             >
@@ -327,23 +363,71 @@ export const VisionBoardPage: React.FC = () => {
                 )
               ) : null}
               <div className="mt-2.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-400">
-                  {pin.tag}
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-sage-700">
+                    <Sparkles className="h-3 w-3" /> {pin.tag}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeVisionPin(pin.id)}
+                    aria-label={`Unpin ${pin.title}`}
+                    className="rounded-full p-1 text-ink-400 hover:bg-black/5 hover:text-peach-600 bloom-focus"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
                 <h3 className="font-serif text-base font-medium text-ink-900">{pin.title}</h3>
-                <p className="mt-1 text-xs text-ink-500 leading-relaxed">{pin.caption}</p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-500">{pin.caption}</p>
               </div>
             </div>
           ))}
         </div>
 
-        {/* Desktop Draggable Spatial Atelier (>= md) */}
-        <div className="hidden md:block relative h-[530px] w-full">
+        {/* Desktop star map */}
+        <div
+          ref={canvasRef}
+          className={cn('relative hidden h-[530px] w-full md:block', visionPins.length === 0 && 'invisible')}
+        >
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+          >
+            <defs>
+              <linearGradient id="atlas-thread" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#E9D6A8" stopOpacity="0.12" />
+                <stop offset="55%" stopColor="#E9D6A8" stopOpacity="0.55" />
+                <stop offset="100%" stopColor="#A8D6D0" stopOpacity="0.18" />
+              </linearGradient>
+            </defs>
+            {visionPins.map((pin) => (
+              <line
+                key={pin.id}
+                x1="50%"
+                y1="52%"
+                x2={pin.x + 128}
+                y2={pin.y + (pin.type === 'polaroid' ? 112 : 62)}
+                stroke="url(#atlas-thread)"
+                strokeDasharray="2 7"
+                strokeLinecap="round"
+                strokeWidth="1.5"
+              />
+            ))}
+          </svg>
+
+          <div aria-hidden="true" className="atlas-north-star absolute left-1/2 top-[52%]">
+            <span className="absolute -top-6 left-1/2 -translate-x-1/2 font-mono text-[9px] uppercase tracking-[0.2em] text-[#F1DDAA]/50">
+              North star
+            </span>
+            <span className="atlas-north-star__core flex h-11 w-11 items-center justify-center rounded-full border border-[#F3D895]/50 bg-[#EFCF81]/10 text-[#F8E3AF]">
+              <Compass className="h-5 w-5" />
+            </span>
+          </div>
+
           {visionPins.map((pin) => (
             <motion.div
               key={pin.id}
               drag
-              dragConstraints={boardRef}
+              dragConstraints={canvasRef}
               dragMomentum={false}
               initial={{ opacity: 0, scale: 0.88, rotate: pin.rotation }}
               animate={{
@@ -365,28 +449,28 @@ export const VisionBoardPage: React.FC = () => {
                 updatePinPosition(pin.id, pin.x + info.offset.x, pin.y + info.offset.y);
               }}
               className={cn(
-                'group absolute left-0 top-0 w-64 select-none cursor-grab',
+                'group absolute left-0 top-0 z-10 w-64 select-none cursor-grab',
                 pin.type === 'polaroid'
-                  ? 'rounded-organic-sm bg-canvas-card p-3 pb-4 shadow-bloom-md border border-border-subtle'
+                  ? 'rounded-organic-sm border border-white/40 bg-[#FFF9ED] p-3 pb-4 shadow-[0_18px_42px_-22px_rgba(4,12,20,0.9)]'
                   : cn(
-                      'rounded-organic-md border p-4 shadow-bloom-md',
+                      'rounded-organic-md border p-4 shadow-[0_18px_42px_-22px_rgba(4,12,20,0.9)]',
                       STICKY_BG[pin.tone]
                     )
               )}
             >
-              {/* Tactile Brass Push-Pin / Washi Tape */}
+              {/* A tiny brass star marks each pinned wish */}
               <div
                 aria-hidden="true"
-                className="mx-auto -mt-5 mb-2 flex h-4 w-12 items-center justify-center rounded-sm bg-amber-400/40 backdrop-blur-[1px] rotate-[-1.5deg]"
+                className="mx-auto -mt-5 mb-2 flex h-5 w-5 items-center justify-center rounded-full border border-[#FFE6AA]/80 bg-[#E8BD68] text-[#392E29] shadow-[0_0_18px_rgba(242,213,143,0.5)]"
               >
-                <span className="h-2.5 w-2.5 rounded-full bg-peach-500 shadow-sm ring-2 ring-white/80" />
+                <Sparkles className="h-3 w-3" />
               </div>
 
               <button
                 type="button"
                 onClick={() => removeVisionPin(pin.id)}
                 aria-label={`Unpin ${pin.title}`}
-                className="absolute right-2 top-2 rounded-full bg-canvas-card/85 p-1 text-ink-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-peach-600 transition-opacity cursor-pointer bloom-focus"
+                className="absolute right-2 top-2 rounded-full bg-canvas-card/90 p-1 text-ink-500 opacity-70 transition-opacity hover:text-peach-600 focus:opacity-100 group-hover:opacity-100 cursor-pointer bloom-focus"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -493,13 +577,13 @@ export const VisionBoardPage: React.FC = () => {
         </OrganicCard>
       </div>
 
-      {/* Add Vision Pin Modal with Visual Picture Picker & Custom Photo Upload */}
+      {/* Add a star to the atlas */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-xl max-h-[88vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Pin to Vision Wall</DialogTitle>
+            <DialogTitle>Add a star to your atlas</DialogTitle>
             <DialogDescription>
-              Upload your own photo, visually pick an artwork below, or add a warm sticky note.
+              Choose a picture, keep a small wish, or save a line you want your future self to find.
             </DialogDescription>
           </DialogHeader>
 
@@ -755,7 +839,7 @@ export const VisionBoardPage: React.FC = () => {
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Pin to Wall</Button>
+              <Button type="submit">Place in my sky</Button>
             </div>
           </form>
         </DialogContent>

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   BookOpen,
   Calendar,
@@ -43,6 +43,7 @@ import { pageTransitionVariants, SPRING_TACTILE } from '@/lib/motion';
 import { Button } from '@/components/ui/Button';
 import { Input, PebbleBadge } from '@/components/ui/Inputs';
 import { OrganicCard } from '@/components/ui/Card';
+import HTMLFlipBook from 'react-pageflip';
 
 const MOOD_TAGS = ['Peaceful', 'Grateful', 'Dreamy', 'Cozy', 'Reflective', 'Hopeful'] as const;
 
@@ -280,6 +281,196 @@ const DraggableStickerLayer: React.FC<DraggableStickerLayerProps> = ({
   );
 };
 
+interface JournalPageFlipController {
+  getCurrentPageIndex: () => number;
+  getPageCount: () => number;
+  flip: (page: number, corner?: 'top' | 'bottom') => void;
+}
+
+interface JournalPageFlipHandle {
+  pageFlip: () => JournalPageFlipController | undefined;
+}
+
+interface JournalPageControls {
+  selectedStickerId: string | null;
+  setSelectedStickerId: React.Dispatch<React.SetStateAction<string | null>>;
+  stickersLocked: boolean;
+  onPageSwipe: (entryId: string, direction: -1 | 1) => void;
+}
+
+const JournalPageControlsContext = React.createContext<JournalPageControls | null>(null);
+
+interface JournalWritingPageProps {
+  entryId: string;
+}
+
+const JournalWritingPage = React.forwardRef<HTMLDivElement, JournalWritingPageProps>(
+  ({ entryId }, ref) => {
+    const entry = useBloomStore((state) =>
+      state.journalEntries.find((journalEntry) => journalEntry.id === entryId)
+    );
+    const updateJournalEntry = useBloomStore((state) => state.updateJournalEntry);
+    const updateEntrySticker = useBloomStore((state) => state.updateEntrySticker);
+    const removeEntrySticker = useBloomStore((state) => state.removeEntrySticker);
+    const controls = React.useContext(JournalPageControlsContext);
+    const pageRightRef = React.useRef<HTMLDivElement>(null);
+    const touchStartRef = React.useRef<{ x: number; y: number } | null>(null);
+
+    if (!controls) {
+      throw new Error('JournalWritingPage must be rendered inside JournalPageControlsContext.');
+    }
+
+    if (!entry) {
+      return <div ref={ref} className="relative h-full min-h-[520px] w-full" aria-hidden="true" />;
+    }
+
+    const activePaper =
+      JOURNAL_PAGE_PAPERS.find((paper) => paper.id === entry.paperBgId) ??
+      JOURNAL_PAGE_PAPERS[0];
+    const wordCount = entry.content.trim() ? entry.content.trim().split(/\s+/).length : 0;
+
+    const handleMouseDownCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const cornerDistance = Math.sqrt(rect.width ** 2 + rect.height ** 2) / 5;
+      const startsAtCorner =
+        (x < cornerDistance || x > rect.width - cornerDistance) &&
+        (y < cornerDistance || y > rect.height - cornerDistance);
+      const target = event.target instanceof Element ? event.target : null;
+
+      if (!startsAtCorner || target?.closest('textarea, input, select, button, a')) {
+        event.stopPropagation();
+      }
+    };
+
+    const handleTouchStartCapture = (event: React.TouchEvent<HTMLDivElement>) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest('textarea')) return;
+
+      const touch = event.changedTouches[0];
+      if (touch) touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+      event.stopPropagation();
+    };
+
+    const handleTouchEndCapture = (event: React.TouchEvent<HTMLDivElement>) => {
+      const start = touchStartRef.current;
+      touchStartRef.current = null;
+      if (!start) return;
+
+      event.stopPropagation();
+      const touch = event.changedTouches[0];
+      if (!touch) return;
+
+      const deltaX = touch.clientX - start.x;
+      const deltaY = Math.abs(touch.clientY - start.y);
+      if (Math.abs(deltaX) < 35 || Math.abs(deltaX) < deltaY * 1.35) return;
+      controls.onPageSwipe(entry.id, deltaX < 0 ? -1 : 1);
+    };
+
+    return (
+      <div
+        ref={ref}
+        role="group"
+        aria-label={`Journal page ${entry.dateISO}`}
+        data-density="soft"
+        onMouseDownCapture={handleMouseDownCapture}
+        onTouchStartCapture={handleTouchStartCapture}
+        onTouchEndCapture={handleTouchEndCapture}
+        onTouchCancelCapture={() => {
+          touchStartRef.current = null;
+        }}
+        className="relative h-full min-h-[520px] w-full overflow-hidden"
+      >
+        <div
+          ref={pageRightRef}
+          onClick={() => controls.setSelectedStickerId(null)}
+          style={{
+            backgroundColor: activePaper.bgColor,
+            backgroundImage: activePaper.imageUrl
+              ? `url(${activePaper.imageUrl})`
+              : activePaper.ruled
+              ? 'repeating-linear-gradient(transparent, transparent 31px, rgba(168, 146, 122, 0.28) 31px, rgba(168, 146, 122, 0.28) 32px)'
+              : activePaper.dotted
+              ? 'radial-gradient(rgba(148, 126, 102, 0.34) 1.2px, transparent 0)'
+              : undefined,
+            backgroundSize: activePaper.imageUrl
+              ? 'cover'
+              : activePaper.dotted
+              ? '22px 22px'
+              : '100% 32px',
+            backgroundPosition: 'center',
+          }}
+          className="absolute inset-0 flex min-h-[520px] flex-col justify-between overflow-hidden p-6 sm:p-8"
+        >
+          {activePaper.overlayTint ? (
+            <div
+              aria-hidden="true"
+              style={{ backgroundColor: activePaper.overlayTint }}
+              className="pointer-events-none absolute inset-0 z-0"
+            />
+          ) : null}
+
+          <div className="relative z-10 flex flex-1 flex-col">
+            <div className="mb-3 flex items-center justify-between">
+              <PebbleBadge
+                tone={activePaper.isDark ? 'amber' : 'neutral'}
+                className={
+                  activePaper.isDark
+                    ? 'border-white/20 bg-black/35 text-[#FBF2E4]'
+                    : 'bg-white/75 text-[#695240]'
+                }
+              >
+                <PenTool className="h-3 w-3" /> {activePaper.label}
+              </PebbleBadge>
+              <span
+                className={cn(
+                  'font-mono text-[11px]',
+                  activePaper.isDark ? 'text-[#F5E8D6]/80' : 'text-[#7C6755]'
+                )}
+              >
+                {wordCount} {wordCount === 1 ? 'word' : 'words'} · Auto-saved
+              </span>
+            </div>
+
+            <textarea
+              value={entry.content}
+              onChange={(event) =>
+                updateJournalEntry(entry.id, { content: event.target.value })
+              }
+              placeholder="Dear Journal, let your thoughts spill gently onto the page..."
+              style={{
+                ...getFontFamilyStyle(entry.fontStyle),
+                color: entry.inkColor,
+                lineHeight: '32px',
+              }}
+              className={cn(
+                'w-full min-h-[410px] flex-1 resize-none bg-transparent text-base focus:outline-none',
+                activePaper.isDark
+                  ? 'placeholder:text-[#F6EAD9]/55'
+                  : 'placeholder:text-[#8A7360]/65'
+              )}
+            />
+          </div>
+
+          <DraggableStickerLayer
+            stickers={entry.stickers}
+            selectedId={controls.selectedStickerId}
+            onSelect={controls.setSelectedStickerId}
+            onUpdate={(stickerId, patch) =>
+              updateEntrySticker(entry.id, stickerId, patch)
+            }
+            onRemove={(stickerId) => removeEntrySticker(entry.id, stickerId)}
+            locked={controls.stickersLocked}
+            containerRef={pageRightRef}
+          />
+        </div>
+      </div>
+    );
+  }
+);
+JournalWritingPage.displayName = 'JournalWritingPage';
+
 export const JournalPage: React.FC = () => {
   const journalCover = useBloomStore((s) => s.journalCover);
   const journalEntries = useBloomStore((s) => s.journalEntries);
@@ -310,9 +501,10 @@ export const JournalPage: React.FC = () => {
   >('coquette');
 
   const coverCanvasRef = React.useRef<HTMLDivElement | null>(null);
-  const pageRightRef = React.useRef<HTMLDivElement | null>(null);
+  const pageFlipRef = React.useRef<JournalPageFlipHandle | null>(null);
   const customCoverInputRef = React.useRef<HTMLInputElement | null>(null);
   const customStickerInputRef = React.useRef<HTMLInputElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   // Ensure an active entry is selected when opening the book; create today's blank page if none exist yet
   const sortedEntries = React.useMemo(
@@ -327,6 +519,96 @@ export const JournalPage: React.FC = () => {
     }
     return sortedEntries[0];
   }, [activeEntryId, sortedEntries]);
+
+  const pageIds = sortedEntries.map((entry) => entry.id);
+  const pageOrderSignature = JSON.stringify(pageIds);
+  const previousPageIdsRef = React.useRef(pageIds);
+  const [pageOrderVersion, setPageOrderVersion] = React.useState(0);
+
+  React.useEffect(() => {
+    const previousPageIds = previousPageIdsRef.current;
+    if (
+      previousPageIds.length === pageIds.length &&
+      previousPageIds.some((id, index) => id !== pageIds[index])
+    ) {
+      setPageOrderVersion((version) => version + 1);
+    }
+    previousPageIdsRef.current = pageIds;
+  }, [pageOrderSignature]);
+
+  const entryIndex = activeEntry
+    ? sortedEntries.findIndex((entry) => entry.id === activeEntry.id)
+    : -1;
+
+  const handlePageFlip = React.useCallback(
+    (event: { data: number }) => {
+      const nextEntry = sortedEntries[event.data];
+      if (!nextEntry) return;
+      setActiveEntryId(nextEntry.id);
+      setSelectedStickerId(null);
+    },
+    [sortedEntries]
+  );
+
+  React.useEffect(() => {
+    if (!bookOpen || entryIndex < 0) return;
+
+    let frameId = 0;
+    let attempts = 0;
+    const targetEntry = sortedEntries[entryIndex];
+    const syncPageFlip = () => {
+      const pageFlip = pageFlipRef.current?.pageFlip();
+      if (pageFlip && pageFlip.getPageCount() === sortedEntries.length) {
+        if (pageFlip.getCurrentPageIndex() !== entryIndex) pageFlip.flip(entryIndex, 'bottom');
+        waitForTurn();
+        return;
+      }
+
+      if (attempts < 90) {
+        attempts += 1;
+        frameId = window.requestAnimationFrame(syncPageFlip);
+      }
+    };
+
+    const waitForTurn = () => {
+      const pageFlip = pageFlipRef.current?.pageFlip();
+      if (
+        pageFlip &&
+        pageFlip.getPageCount() === sortedEntries.length &&
+        pageFlip.getCurrentPageIndex() === entryIndex
+      ) {
+        setActiveEntryId(targetEntry.id);
+      } else if (attempts < 90) {
+        attempts += 1;
+        frameId = window.requestAnimationFrame(waitForTurn);
+      }
+    };
+
+    frameId = window.requestAnimationFrame(syncPageFlip);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [bookOpen, sortedEntries.length, pageOrderVersion]);
+
+  const turnToEntry = (entryId: string, direction: -1 | 1) => {
+    if (entryId === activeEntry?.id) return;
+    const targetIndex = sortedEntries.findIndex((entry) => entry.id === entryId);
+    if (targetIndex < 0) return;
+
+    const pageFlip = pageFlipRef.current?.pageFlip();
+    if (!pageFlip || targetIndex >= pageFlip.getPageCount()) {
+      setActiveEntryId(entryId);
+    } else if (pageFlip.getCurrentPageIndex() === targetIndex) {
+      setActiveEntryId(entryId);
+    } else {
+      pageFlip.flip(targetIndex, direction < 0 ? 'bottom' : 'top');
+    }
+    setSelectedStickerId(null);
+  };
+
+  const handlePageSwipe = (entryId: string, direction: -1 | 1) => {
+    const currentIndex = sortedEntries.findIndex((entry) => entry.id === entryId);
+    const nextEntry = sortedEntries[currentIndex + (direction < 0 ? 1 : -1)];
+    if (nextEntry) turnToEntry(nextEntry.id, direction);
+  };
 
   const handleOpenBook = () => {
     soundscape.playChime('complete', soundEnabled);
@@ -351,10 +633,6 @@ export const JournalPage: React.FC = () => {
   const activeCoverMat =
     JOURNAL_COVER_MATERIALS.find((m) => m.id === journalCover.coverBgId) ??
     JOURNAL_COVER_MATERIALS[0];
-
-  const activePaper =
-    JOURNAL_PAGE_PAPERS.find((p) => p.id === (activeEntry?.paperBgId ?? 'cream-ruled')) ??
-    JOURNAL_PAGE_PAPERS[0];
 
   const currentTabStickers: JournalStickerAsset[] = React.useMemo(() => {
     switch (stickerTab) {
@@ -465,14 +743,6 @@ export const JournalPage: React.FC = () => {
     reader.readAsDataURL(file);
     e.target.value = '';
   };
-
-  const entryIndex = activeEntry
-    ? sortedEntries.findIndex((e) => e.id === activeEntry.id)
-    : -1;
-
-  const wordCount = activeEntry?.content.trim()
-    ? activeEntry.content.trim().split(/\s+/).length
-    : 0;
 
   return (
     <motion.div
@@ -1033,9 +1303,10 @@ export const JournalPage: React.FC = () => {
                     size="sm"
                     variant="surface"
                     disabled={entryIndex < 0 || entryIndex >= sortedEntries.length - 1}
+                    aria-label="Turn to older journal page"
                     onClick={() => {
                       const older = sortedEntries[entryIndex + 1];
-                      if (older) setActiveEntryId(older.id);
+                      if (older) turnToEntry(older.id, -1);
                     }}
                   >
                     <ChevronLeft className="h-3.5 w-3.5" /> Older Page
@@ -1061,13 +1332,17 @@ export const JournalPage: React.FC = () => {
                     size="sm"
                     variant="surface"
                     disabled={entryIndex <= 0}
+                    aria-label="Turn to newer journal page"
                     onClick={() => {
                       const newer = sortedEntries[entryIndex - 1];
-                      if (newer) setActiveEntryId(newer.id);
+                      if (newer) turnToEntry(newer.id, 1);
                     }}
                   >
                     Newer Page <ChevronRight className="h-3.5 w-3.5" />
                   </Button>
+                  <span className="hidden text-[11px] text-ink-500 lg:inline">
+                    Swipe or drag a paper edge to turn a page
+                  </span>
                 </div>
 
                 {/* Creative Page Tools */}
@@ -1434,6 +1709,7 @@ export const JournalPage: React.FC = () => {
                                 );
                                 deleteJournalEntry(activeEntry.id);
                                 setActiveEntryId(remaining[0]?.id ?? null);
+                                setSelectedStickerId(null);
                               }}
                               className="inline-flex items-center gap-1 text-[11px] text-[#9E4747] hover:underline cursor-pointer"
                             >
@@ -1443,16 +1719,14 @@ export const JournalPage: React.FC = () => {
                         </div>
 
                         <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto pr-1">
-                          {sortedEntries.map((ent) => {
+                          {sortedEntries.map((ent, index) => {
                             const isCurr = ent.id === activeEntry.id;
                             return (
                               <button
                                 key={ent.id}
                                 type="button"
-                                onClick={() => {
-                                  setActiveEntryId(ent.id);
-                                  setSelectedStickerId(null);
-                                }}
+                                aria-label={`Turn to journal page ${ent.dateISO}${ent.title ? `: ${ent.title}` : ''}`}
+                                onClick={() => turnToEntry(ent.id, index > entryIndex ? -1 : 1)}
                                 className={cn(
                                   'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition-all cursor-pointer',
                                   isCurr
@@ -1474,90 +1748,54 @@ export const JournalPage: React.FC = () => {
                     </div>
 
                     {/* ================= RIGHT BOOK PAGE (WRITING + STICKERS) ================= */}
-                    <div
-                      ref={pageRightRef}
-                      onClick={() => setSelectedStickerId(null)}
-                      style={{
-                        backgroundColor: activePaper.bgColor,
-                        backgroundImage: activePaper.imageUrl
-                          ? `url(${activePaper.imageUrl})`
-                          : activePaper.ruled
-                          ? 'repeating-linear-gradient(transparent, transparent 31px, rgba(168, 146, 122, 0.28) 31px, rgba(168, 146, 122, 0.28) 32px)'
-                          : activePaper.dotted
-                          ? 'radial-gradient(rgba(148, 126, 102, 0.34) 1.2px, transparent 0)'
-                          : undefined,
-                        backgroundSize: activePaper.imageUrl
-                          ? 'cover'
-                          : activePaper.dotted
-                          ? '22px 22px'
-                          : '100% 32px',
-                        backgroundPosition: 'center',
-                      }}
-                      className="relative min-h-[520px] p-6 sm:p-8 flex flex-col justify-between overflow-hidden"
-                    >
-                      {/* Optional Soft Reading Veil over Busy Photographic Papers */}
-                      {activePaper.overlayTint ? (
-                        <div
-                          aria-hidden="true"
-                          style={{ backgroundColor: activePaper.overlayTint }}
-                          className="pointer-events-none absolute inset-0 z-0"
-                        />
-                      ) : null}
-
-                      <div className="relative z-10 flex flex-1 flex-col">
-                        <div className="mb-3 flex items-center justify-between">
-                          <PebbleBadge
-                            tone={activePaper.isDark ? 'amber' : 'neutral'}
-                            className={
-                              activePaper.isDark
-                                ? 'bg-black/35 text-[#FBF2E4] border-white/20'
-                                : 'bg-white/75 text-[#695240]'
-                            }
-                          >
-                            <PenTool className="h-3 w-3" /> {activePaper.label}
-                          </PebbleBadge>
-                          <span
-                            className={cn(
-                              'font-mono text-[11px]',
-                              activePaper.isDark ? 'text-[#F5E8D6]/80' : 'text-[#7C6755]'
-                            )}
-                          >
-                            {wordCount} {wordCount === 1 ? 'word' : 'words'} · Auto-saved
-                          </span>
-                        </div>
-
-                        <textarea
-                          value={activeEntry.content}
-                          onChange={(e) =>
-                            updateJournalEntry(activeEntry.id, { content: e.target.value })
-                          }
-                          placeholder="Dear Journal, let your thoughts spill gently onto the page..."
+                    <div className="relative min-h-[520px] overflow-hidden touch-pan-y">
+                      <JournalPageControlsContext.Provider
+                        value={{
+                          selectedStickerId,
+                          setSelectedStickerId,
+                          stickersLocked,
+                          onPageSwipe: handlePageSwipe,
+                        }}
+                      >
+                        <HTMLFlipBook
+                          key={pageOrderVersion}
+                          ref={pageFlipRef}
+                          className="mx-auto w-full"
                           style={{
-                            ...getFontFamilyStyle(activeEntry.fontStyle),
-                            color: activeEntry.inkColor,
-                            lineHeight: '32px',
+                            width: '100%',
+                            maxWidth: 540,
+                            height: 520,
+                            margin: '0 auto',
                           }}
-                          className={cn(
-                            'w-full flex-1 min-h-[410px] resize-none bg-transparent text-base focus:outline-none',
-                            activePaper.isDark
-                              ? 'placeholder:text-[#F6EAD9]/55'
-                              : 'placeholder:text-[#8A7360]/65'
-                          )}
-                        />
-                      </div>
-
-                      {/* Draggable Stickers, Characters & Extra Quote Cards on the Entry Page */}
-                      <DraggableStickerLayer
-                        stickers={activeEntry.stickers}
-                        selectedId={selectedStickerId}
-                        onSelect={setSelectedStickerId}
-                        onUpdate={(stId, patch) =>
-                          updateEntrySticker(activeEntry.id, stId, patch)
-                        }
-                        onRemove={(stId) => removeEntrySticker(activeEntry.id, stId)}
-                        locked={stickersLocked}
-                        containerRef={pageRightRef}
-                      />
+                          width={520}
+                          height={520}
+                          size="stretch"
+                          minWidth={280}
+                          maxWidth={540}
+                          minHeight={420}
+                          maxHeight={640}
+                          drawShadow={!prefersReducedMotion}
+                          flippingTime={prefersReducedMotion ? 1 : 850}
+                          usePortrait
+                          startPage={Math.max(entryIndex, 0)}
+                          startZIndex={0}
+                          autoSize={false}
+                          maxShadowOpacity={prefersReducedMotion ? 0 : 0.28}
+                          showCover={false}
+                          mobileScrollSupport
+                          clickEventForward
+                          useMouseEvents
+                          swipeDistance={35}
+                          showPageCorners={!prefersReducedMotion}
+                          disableFlipByClick={false}
+                          renderOnlyPageLengthChange
+                          onFlip={handlePageFlip}
+                        >
+                          {sortedEntries.map((entry) => (
+                            <JournalWritingPage key={entry.id} entryId={entry.id} />
+                          ))}
+                        </HTMLFlipBook>
+                      </JournalPageControlsContext.Provider>
                     </div>
                   </div>
                 </div>

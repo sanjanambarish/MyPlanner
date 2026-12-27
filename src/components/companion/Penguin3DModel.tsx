@@ -29,23 +29,24 @@ function useFluffyDownTexture(): THREE.CanvasTexture | null {
   return React.useMemo(() => {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 128;
+    canvas.width = 256;
+    canvas.height = 256;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
     ctx.fillStyle = '#808080';
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(0, 0, 256, 256);
 
-    for (let i = 0; i < 1400; i++) {
-      const x = Math.random() * 128;
-      const y = Math.random() * 128;
-      const shade = 105 + Math.floor(Math.random() * 55);
+    for (let i = 0; i < 3200; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const shade = 102 + Math.floor(Math.random() * 64);
+      const length = 1.5 + Math.random() * 4;
       ctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 0.45 + Math.random() * 0.65;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + (Math.random() - 0.5) * 3, y + 3.5);
+      ctx.lineTo(x + (Math.random() - 0.5) * 2, y + length);
       ctx.stroke();
     }
 
@@ -53,6 +54,7 @@ function useFluffyDownTexture(): THREE.CanvasTexture | null {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(5, 5);
+    tex.anisotropy = 4;
     return tex;
   }, []);
 }
@@ -362,11 +364,11 @@ export const Penguin3DModel: React.FC<Penguin3DModelProps> = ({
         <mesh position={[0, 0.04, 0]} scale={[0.78, 0.88, 0.72]}>
           <sphereGeometry args={[1, 36, 36]} />
           <meshStandardMaterial
-            color="#A4A3A8"
+            color="#8D8C91"
             roughness={0.92}
             metalness={0.02}
             bumpMap={downTexture ?? undefined}
-            bumpScale={0.028}
+            bumpScale={0.034}
           />
         </mesh>
 
@@ -374,11 +376,11 @@ export const Penguin3DModel: React.FC<Penguin3DModelProps> = ({
         <mesh position={[0, -0.18, 0.05]} scale={[0.84, 0.68, 0.76]}>
           <sphereGeometry args={[1, 36, 32]} />
           <meshStandardMaterial
-            color="#B3B2B7"
+            color="#9B9A9F"
             roughness={0.94}
             metalness={0.01}
             bumpMap={downTexture ?? undefined}
-            bumpScale={0.03}
+            bumpScale={0.036}
           />
         </mesh>
 
@@ -386,7 +388,7 @@ export const Penguin3DModel: React.FC<Penguin3DModelProps> = ({
         <mesh position={[0, -0.06, 0.22]} scale={[0.65, 0.74, 0.56]}>
           <sphereGeometry args={[1, 32, 32]} />
           <meshStandardMaterial
-            color="#CECDD1"
+            color="#DDD9D2"
             roughness={0.95}
             metalness={0.01}
             bumpMap={downTexture ?? undefined}
@@ -459,7 +461,7 @@ export const Penguin3DModel: React.FC<Penguin3DModelProps> = ({
             scale={[0.095, 0.068, 0.04]}
           >
             <sphereGeometry args={[1, 18, 18]} />
-            <meshBasicMaterial color="#F5A3B5" transparent opacity={0.68} />
+            <meshBasicMaterial color="#E89CA8" transparent opacity={0.48} />
           </mesh>
           <mesh
             position={[0.31, -0.1, 0.48]}
@@ -467,14 +469,20 @@ export const Penguin3DModel: React.FC<Penguin3DModelProps> = ({
             scale={[0.095, 0.068, 0.04]}
           >
             <sphereGeometry args={[1, 18, 18]} />
-            <meshBasicMaterial color="#F5A3B5" transparent opacity={0.68} />
+            <meshBasicMaterial color="#E89CA8" transparent opacity={0.48} />
           </mesh>
 
           {/* LEFT GLOSSY EYE + DUAL CATCHLIGHT SPARKLES */}
           <group ref={leftEyeGroupRef} position={[-0.21, 0.02, 0.51]}>
             <mesh scale={[0.082, 0.088, 0.065]}>
               <sphereGeometry args={[1, 24, 24]} />
-              <meshStandardMaterial color="#0F1013" roughness={0.07} metalness={0.15} />
+              <meshPhysicalMaterial
+                color="#0F1013"
+                roughness={0.045}
+                metalness={0.05}
+                clearcoat={0.9}
+                clearcoatRoughness={0.08}
+              />
             </mesh>
             {/* Primary Eye Highlight */}
             <mesh position={[-0.024, 0.028, 0.055]}>
@@ -492,7 +500,13 @@ export const Penguin3DModel: React.FC<Penguin3DModelProps> = ({
           <group ref={rightEyeGroupRef} position={[0.21, 0.02, 0.51]}>
             <mesh scale={[0.082, 0.088, 0.065]}>
               <sphereGeometry args={[1, 24, 24]} />
-              <meshStandardMaterial color="#0F1013" roughness={0.07} metalness={0.15} />
+              <meshPhysicalMaterial
+                color="#0F1013"
+                roughness={0.045}
+                metalness={0.05}
+                clearcoat={0.9}
+                clearcoatRoughness={0.08}
+              />
             </mesh>
             <mesh position={[-0.024, 0.028, 0.055]}>
               <sphereGeometry args={[0.022, 12, 12]} />

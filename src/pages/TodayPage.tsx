@@ -5,6 +5,7 @@ import {
   endOfMonth,
   format,
   getDaysInMonth,
+  isValid,
   isWithinInterval,
   parseISO,
   startOfMonth,
@@ -112,6 +113,14 @@ const TaskRow: React.FC<{
     const [rippleKey, setRippleKey] = React.useState<number | null>(null);
     const [editingAlarm, setEditingAlarm] = React.useState(false);
     const meta = CATEGORY_META[task.category];
+    const dueDate = task.dueDate ? parseISO(task.dueDate) : null;
+    const dueDateLabel = dueDate
+      ? isValid(dueDate)
+        ? format(dueDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')
+          ? 'Today'
+          : format(dueDate, 'MMM d')
+        : task.dueDate
+      : null;
 
   const handleCheck = (e: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -212,7 +221,9 @@ const TaskRow: React.FC<{
               {meta.label}
             </PebbleBadge>
             <span className="font-mono text-[11px] text-ink-400">{task.durationMin}m</span>
-            {task.timeHint ? (
+            {dueDateLabel ? (
+              <span className="text-[11px] text-ink-400">· {dueDateLabel}</span>
+            ) : task.timeHint ? (
               <span className="text-[11px] text-ink-400">· {task.timeHint}</span>
             ) : null}
             {task.essential && !task.completed ? (
@@ -399,11 +410,16 @@ export const TodayPage: React.FC = () => {
 
   const greetingInfo = getTimeGreeting(userName);
   const daysInThisMonth = getDaysInMonth(new Date());
+  const todayISO = format(new Date(), 'yyyy-MM-dd');
+  const todayTasks = React.useMemo(
+    () => tasks.filter((task) => !task.dueDate || task.dueDate <= todayISO),
+    [tasks, todayISO]
+  );
 
   // Holistic Daily Harmony Completion Calculation
-  const completedTasks = tasks.filter((t) => t.completed).length;
-  const uncompletedTasks = tasks.filter((t) => !t.completed);
-  const taskRatio = tasks.length > 0 ? completedTasks / tasks.length : 0;
+  const completedTasks = todayTasks.filter((t) => t.completed).length;
+  const uncompletedTasks = todayTasks.filter((t) => !t.completed);
+  const taskRatio = todayTasks.length > 0 ? completedTasks / todayTasks.length : 0;
   const completedHabits = habits.filter((h) => h.completedToday).length;
   const habitRatio = habits.length > 0 ? completedHabits / habits.length : 0;
   const waterRatio = Math.min(1, waterMl / waterGoalMl);
@@ -424,13 +440,13 @@ export const TodayPage: React.FC = () => {
     todayEvents[0];
 
   const filteredTasks = React.useMemo(() => {
-    if (taskFilter === 'all') return tasks;
-    if (taskFilter === 'essential') return tasks.filter((t) => t.essential);
-    return tasks.filter((t) => t.category === taskFilter);
-  }, [tasks, taskFilter]);
+    if (taskFilter === 'all') return todayTasks;
+    if (taskFilter === 'essential') return todayTasks.filter((t) => t.essential);
+    return todayTasks.filter((t) => t.category === taskFilter);
+  }, [todayTasks, taskFilter]);
 
   const nextEssentialTask =
-    tasks.find((t) => !t.completed && t.essential) ?? tasks.find((t) => !t.completed);
+    todayTasks.find((t) => !t.completed && t.essential) ?? todayTasks.find((t) => !t.completed);
 
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -466,7 +482,6 @@ export const TodayPage: React.FC = () => {
   };
 
   // Tasks filtered for Weekly or Monthly Analysis Export
-  const todayISO = format(new Date(), 'yyyy-MM-dd');
   const analysisTasks = React.useMemo(() => {
     return tasks.filter((t) => {
       const taskDateStr = t.createdAt || todayISO;
@@ -855,7 +870,7 @@ export const TodayPage: React.FC = () => {
               <div className="rounded-organic-sm bg-canvas-subtle/70 p-2.5">
                 <p className="text-[11px] text-ink-500">Tasks</p>
                 <p className="mt-0.5 font-mono text-sm font-semibold text-ink-900">
-                  {completedTasks}/{tasks.length}
+                  {completedTasks}/{todayTasks.length}
                 </p>
               </div>
               <div className="rounded-organic-sm bg-canvas-subtle/70 p-2.5">
@@ -994,7 +1009,7 @@ export const TodayPage: React.FC = () => {
                   >
                     <MoonStar className="h-3.5 w-3.5" /> End-of-Day Reflection
                   </button>
-                ) : tasks.length > 0 ? (
+                ) : todayTasks.length > 0 ? (
                   <PebbleBadge tone="sage">
                     <Heart className="h-3 w-3" /> All tended!
                   </PebbleBadge>

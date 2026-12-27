@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { format } from 'date-fns';
 import { Canvas } from '@react-three/fiber';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -8,8 +9,8 @@ import {
   Footprints,
   Heart,
   MessageCircle,
+  MoreHorizontal,
   Moon,
-  Plus,
   Sparkles,
   Wind,
   X,
@@ -250,7 +251,11 @@ export const LivingPenguinCompanion: React.FC = () => {
     soundscape.playPenguinPeep('remind', soundEnabled);
     triggerTemporaryAction('wave', 2600);
 
-    const openTask = tasks.find((t) => !t.completed && t.essential) ?? tasks.find((t) => !t.completed);
+    const todayISO = format(new Date(), 'yyyy-MM-dd');
+    const openTasks = tasks.filter(
+      (task) => !task.completed && (!task.dueDate || task.dueDate <= todayISO)
+    );
+    const openTask = openTasks.find((task) => task.essential) ?? openTasks[0];
     const untakenSup = supplements.find((s) => !s.taken);
     const nowHour = new Date().getHours() + new Date().getMinutes() / 60;
     const upcomingEvent = events
@@ -506,7 +511,30 @@ export const LivingPenguinCompanion: React.FC = () => {
     : null;
 
   return (
-    <motion.div
+    <>
+      <motion.button
+        type="button"
+        onClick={() => setCompanionOpen(true)}
+        aria-label="Chat with Pip"
+        title="Chat with Pip"
+        whileTap={{ scale: 0.94 }}
+        className={cn(
+          'fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 z-[65] h-12 w-12 overflow-hidden rounded-full border-2 border-canvas-card bg-canvas-card shadow-bloom-md sm:hidden',
+          companionOpen && 'hidden'
+        )}
+      >
+        <img
+          src="/penguin-companion.jpg"
+          alt=""
+          className="h-full w-full object-cover"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full border-2 border-canvas-card bg-sage-500"
+        />
+      </motion.button>
+
+      <motion.div
       animate={{ x: walkOffsetX }}
       transition={{
         duration: action === 'walk' ? 2.75 : 0.6,
@@ -515,7 +543,10 @@ export const LivingPenguinCompanion: React.FC = () => {
       style={{
         right: companionOpen ? 'min(460px, 4vw)' : '14px',
       }}
-      className="pointer-events-none fixed bottom-20 xl:bottom-3 z-[65] flex flex-col items-end select-none transition-[right] duration-500"
+      className={cn(
+        'pointer-events-none fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[65] hidden flex-col items-end select-none transition-[right] duration-500 sm:bottom-[calc(6rem+env(safe-area-inset-bottom))] sm:flex xl:bottom-3',
+        companionOpen && 'hidden'
+      )}
     >
       {/* Floating Speech Bubble Above Pip */}
       <AnimatePresence mode="wait">
@@ -526,7 +557,7 @@ export const LivingPenguinCompanion: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.94 }}
             transition={SPRING_GENTLE}
-            className="pointer-events-auto relative mb-1.5 mr-2 w-64 sm:w-72 rounded-organic-lg border border-border-subtle bg-canvas-card/95 p-3.5 shadow-bloom-lg backdrop-blur-md"
+            className="pointer-events-auto relative mb-1.5 mr-2 max-h-[calc(100dvh-15rem)] w-[min(calc(100vw-1.5rem),18rem)] overflow-y-auto rounded-organic-lg border border-border-subtle bg-canvas-card/95 p-3.5 shadow-bloom-lg backdrop-blur-md sm:w-72"
           >
             <div className="flex items-center justify-between gap-2 mb-1">
               <span className="inline-flex items-center gap-1 rounded-full bg-sage-100/90 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-sage-700 dark:text-sage-600">
@@ -645,8 +676,12 @@ export const LivingPenguinCompanion: React.FC = () => {
 
       {/* Floating Pet Hearts & Sleep zZz Overlay + 3D WebGL Penguin Stage */}
       <div
-        onMouseEnter={() => setMenuExpanded(true)}
-        onMouseLeave={() => setMenuExpanded(false)}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') setMenuExpanded(true);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') setMenuExpanded(false);
+        }}
         className="pointer-events-auto relative flex items-end gap-1"
       >
         {/* Expandable Quick-Action Pill Dock Beside Pip */}
@@ -657,13 +692,13 @@ export const LivingPenguinCompanion: React.FC = () => {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 12, scale: 0.92 }}
               transition={SPRING_GENTLE}
-              className="mb-4 flex flex-col gap-1.5 rounded-organic-lg border border-border-subtle bg-canvas-card/90 p-2 shadow-bloom-md backdrop-blur-md"
+              className="mb-4 flex max-h-[min(65dvh,32rem)] flex-col gap-1.5 overflow-y-auto rounded-organic-lg border border-border-subtle bg-canvas-card/90 p-2 shadow-bloom-md backdrop-blur-md"
             >
               <button
                 type="button"
                 onClick={handleSayHi}
                 title="Wave Hi"
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-sage-50 hover:text-sage-700 cursor-pointer transition-colors"
+                className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-sage-50 hover:text-sage-700 cursor-pointer transition-colors"
               >
                 <span>👋</span> Say Hi
               </button>
@@ -672,7 +707,7 @@ export const LivingPenguinCompanion: React.FC = () => {
                 type="button"
                 onClick={goForAWaddleWalk}
                 title="Send Pip for a waddle walk"
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-sage-50 hover:text-sage-700 cursor-pointer transition-colors"
+                className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-sage-50 hover:text-sage-700 cursor-pointer transition-colors"
               >
                 <Footprints className="h-3 w-3 text-sage-500" /> Waddle
               </button>
@@ -681,7 +716,7 @@ export const LivingPenguinCompanion: React.FC = () => {
                 type="button"
                 onClick={() => setReminderPopoverOpen((o) => !o)}
                 title="Set a reminder with Pip"
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-peach-50 hover:text-peach-600 cursor-pointer transition-colors"
+                className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-peach-50 hover:text-peach-600 cursor-pointer transition-colors"
               >
                 <Bell className="h-3 w-3 text-peach-500" /> Remind
               </button>
@@ -690,7 +725,7 @@ export const LivingPenguinCompanion: React.FC = () => {
                 type="button"
                 onClick={handleOfferDaisy}
                 title="Receive daisy encouragement"
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-amber-50 hover:text-amber-500 cursor-pointer transition-colors"
+                className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-amber-50 hover:text-amber-500 cursor-pointer transition-colors"
               >
                 <Flower2 className="h-3 w-3 text-amber-500" /> Daisy
               </button>
@@ -699,7 +734,7 @@ export const LivingPenguinCompanion: React.FC = () => {
                 type="button"
                 onClick={startGuidedBreathing}
                 title="20s guided breathing with Pip"
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-sky-50 hover:text-sky-500 cursor-pointer transition-colors"
+                className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-sky-50 hover:text-sky-500 cursor-pointer transition-colors"
               >
                 <Wind className="h-3 w-3 text-sky-500" /> Breathe
               </button>
@@ -708,7 +743,7 @@ export const LivingPenguinCompanion: React.FC = () => {
                 type="button"
                 onClick={() => setCompanionOpen(!companionOpen)}
                 title="Open full Bloomday Companion chat"
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-sage-50 hover:text-sage-700 cursor-pointer transition-colors"
+                className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-sage-50 hover:text-sage-700 cursor-pointer transition-colors"
               >
                 <MessageCircle className="h-3 w-3 text-sage-600" /> Chat
               </button>
@@ -756,7 +791,10 @@ export const LivingPenguinCompanion: React.FC = () => {
         </AnimatePresence>
 
         {/* 3D Canvas Container for Pip */}
-        <div className="relative h-44 w-40 sm:h-48 sm:w-44 cursor-pointer" title="Click to pet Pip!">
+        <div
+          className="relative h-24 w-24 cursor-pointer sm:h-36 sm:w-32 md:h-40 md:w-36 xl:h-44 xl:w-40"
+          title="Click to pet Pip!"
+        >
           {/* Floating Affection Hearts when Petted or Celebrating */}
           <AnimatePresence>
             {floatingHearts.map((hid, i) => (
@@ -801,15 +839,15 @@ export const LivingPenguinCompanion: React.FC = () => {
           ) : null}
 
           <Canvas
-            dpr={[1, 2]}
+            dpr={[1, 1.5]}
             camera={{ position: [0, 0.18, 3.35], fov: 36 }}
             gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
           >
             {/* Warm Studio Ghibli / Morning Conservatory 3-Point Lighting */}
-            <ambientLight intensity={0.95} color="#FFFBF5" />
-            <hemisphereLight args={['#EEF6FF', '#F5E6D3', 0.75]} />
-            <directionalLight position={[2.8, 4.2, 3.5]} intensity={1.35} color="#FFF6E8" />
-            <directionalLight position={[-2.6, 2.0, -1.8]} intensity={0.65} color="#CFE8FF" />
+            <ambientLight intensity={0.78} color="#FFFBF5" />
+            <hemisphereLight args={['#EEF6FF', '#F5E6D3', 0.88]} />
+            <directionalLight position={[2.8, 4.2, 3.5]} intensity={1.55} color="#FFF6E8" />
+            <directionalLight position={[-2.6, 2.0, -1.8]} intensity={0.82} color="#CFE8FF" />
 
             <Penguin3DModel
               action={action}
@@ -822,21 +860,31 @@ export const LivingPenguinCompanion: React.FC = () => {
           </Canvas>
 
           {/* Cozy Nameplate Pill Under Pip's Feet */}
-          <div className="pointer-events-auto absolute bottom-0.5 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full border border-border-subtle bg-canvas-card/90 px-2.5 py-0.5 shadow-bloom-xs backdrop-blur-sm">
+          <div className="pointer-events-auto absolute bottom-0.5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-border-subtle bg-canvas-card/95 px-2 py-0.5 shadow-bloom-xs backdrop-blur-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-sage-500 animate-pulse" />
-            <span className="font-serif text-[11px] font-medium text-ink-800">Pip</span>
+            <span className="px-0.5 font-serif text-[11px] font-medium text-ink-800">Pip</span>
             <button
               type="button"
-              onClick={() => setReminderPopoverOpen((o) => !o)}
-              aria-label="Quick add reminder with Pip"
-              title="Add reminder"
-              className="ml-0.5 rounded-full p-0.5 text-ink-400 hover:bg-sage-100 hover:text-sage-700 cursor-pointer"
+              onClick={() => setMenuExpanded((expanded) => !expanded)}
+              aria-label={menuExpanded ? 'Close Pip actions' : 'Open Pip actions'}
+              aria-expanded={menuExpanded}
+              className="ml-0.5 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900 cursor-pointer bloom-focus"
             >
-              <Plus className="h-2.5 w-2.5" />
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCompanionOpen(true)}
+              aria-label="Chat with Pip"
+              title="Chat with Pip"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-sage-600 transition-colors hover:bg-sage-50 cursor-pointer bloom-focus"
+            >
+              <MessageCircle className="h-4 w-4" />
             </button>
           </div>
         </div>
       </div>
-    </motion.div>
+      </motion.div>
+    </>
   );
 };

@@ -93,6 +93,7 @@ export interface BloomTask {
   completed: boolean;
   durationMin: number;
   timeHint?: string;
+  dueDate?: string; // YYYY-MM-DD
   createdAt?: string; // YYYY-MM-DD for weekly/monthly analysis export
   reminderEnabled?: boolean;
   reminderTime?: string; // "HH:MM" 24h
@@ -1353,8 +1354,8 @@ export const useBloomStore = create<BloomState>()(
         });
         soundscape.playChime('bloom', get().soundEnabled);
         get().pushToast({
-          title: 'Avocado Pinterest Pack Pinned!',
-          subtitle: 'Drag your kawaii avocado Polaroids anywhere on the gingham board',
+          title: 'Avocado stars gathered!',
+          subtitle: 'A little constellation of gentle wishes is ready to explore.',
           tone: 'sage',
         });
       },
@@ -1429,8 +1430,8 @@ export const useBloomStore = create<BloomState>()(
         });
         soundscape.playChime('bloom', get().soundEnabled);
         get().pushToast({
-          title: 'Capybara Pinterest Pack Pinned!',
-          subtitle: 'Cozy mocha Polaroids placed onto your latte gingham board',
+          title: 'Capybara stars gathered!',
+          subtitle: 'A cozy little constellation is ready to explore.',
           tone: 'amber',
         });
       },
