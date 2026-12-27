@@ -230,7 +230,7 @@ const TaskRow: React.FC<{
       exit={{ opacity: 0, scale: 0.96 }}
       transition={SPRING_GENTLE}
       className={cn(
-        'group relative grid grid-cols-[1.5rem_minmax(0,1fr)_2.75rem_3.25rem] items-center gap-x-1.5 border-b border-border-subtle px-2.5 py-3 last:border-b-0 sm:grid-cols-[2.25rem_minmax(0,1fr)_3rem_4rem] sm:gap-x-3 sm:px-4',
+        'group relative grid grid-cols-[1.5rem_minmax(0,1fr)_2.75rem_3.25rem] items-center gap-x-1.5 border-b border-border-subtle px-2.5 py-2 last:border-b-0 sm:grid-cols-[2.25rem_minmax(0,1fr)_3rem_4rem] sm:gap-x-3 sm:px-4 sm:py-3',
         task.completed
           ? 'bg-canvas-subtle/45 opacity-75'
           : 'bg-canvas-card'
@@ -260,14 +260,27 @@ const TaskRow: React.FC<{
       </div>
 
       <div role="cell" className="relative z-10 min-w-0">
-        <p
-          className={cn(
-            'line-clamp-2 text-sm font-medium leading-snug transition-colors sm:text-base',
-            task.completed ? 'line-through text-ink-400' : 'text-ink-900'
-          )}
-        >
-          {task.title}
-        </p>
+        <div className="flex items-start justify-between gap-1">
+          <p
+            className={cn(
+              'line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug transition-colors sm:text-base',
+              task.completed ? 'line-through text-ink-400' : 'text-ink-900'
+            )}
+          >
+            {task.title}
+          </p>
+          <button
+            type="button"
+            onClick={() => setMoreActionsOpen((open) => !open)}
+            aria-label={`More actions for ${task.title}`}
+            aria-expanded={moreActionsOpen}
+            aria-controls={`task-actions-${task.id}`}
+            title="More task actions"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle bloom-focus sm:hidden"
+          >
+            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
         {task.purpose ? (
           <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] leading-snug text-ink-500">
             <Compass className="h-3 w-3 shrink-0 text-sage-500" aria-hidden="true" />
@@ -315,20 +328,7 @@ const TaskRow: React.FC<{
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setMoreActionsOpen((open) => !open)}
-            aria-label={`More actions for ${task.title}`}
-            aria-expanded={moreActionsOpen}
-            aria-controls={`task-actions-${task.id}`}
-            title="More task actions"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle bloom-focus sm:hidden"
-          >
-            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
-          </button>
         </div>
-
       </div>
 
       <div role="cell" className="relative z-10 flex justify-center">
