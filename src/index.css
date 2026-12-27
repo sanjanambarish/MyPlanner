@@ -1,0 +1,523 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root,
+  [data-theme="linen"] {
+    /* Morning Linen — Sunlit Conservatory Palette */
+    --bg-canvas: 36 42% 96%;      /* #FAF6F0 Warm parchment */
+    --bg-subtle: 35 32% 92%;      /* #F2ECE3 Layered linen */
+    --bg-card: 38 60% 99%;        /* #FFFDF9 Sunlit cream */
+    --bg-elevated: 0 0% 100%;     /* #FFFFFF Floating surface */
+
+    --ink-900: 24 14% 13%;        /* #26211D Warm espresso ink */
+    --ink-700: 24 10% 29%;        /* #524A43 Cedar body */
+    --ink-500: 25 8% 45%;         /* #7C736B Soft bark */
+    --ink-400: 26 8% 60%;         /* #A19890 Whisper */
+
+    --sage-50: 136 28% 95%;
+    --sage-100: 136 26% 90%;
+    --sage-200: 136 25% 81%;
+    --sage-300: 137 23% 67%;
+    --sage-500: 138 24% 39%;      /* #4B7B58 Botanical sage */
+    --sage-600: 139 27% 31%;      /* #3A6446 Deep moss */
+    --sage-700: 140 30% 24%;
+
+    --peach-50: 16 75% 96%;
+    --peach-100: 16 72% 91%;
+    --peach-200: 16 68% 82%;
+    --peach-400: 15 66% 65%;
+    --peach-500: 14 64% 58%;      /* #DC6E4C Sunlit terracotta */
+    --peach-600: 14 62% 48%;
+
+    --amber-50: 40 82% 95%;
+    --amber-100: 39 78% 88%;
+    --amber-400: 37 78% 58%;
+    --amber-500: 35 76% 49%;      /* #DC8E1E Honey sun */
+
+    --sky-50: 204 55% 95%;
+    --sky-100: 204 52% 89%;
+    --sky-400: 205 48% 58%;
+    --sky-500: 206 48% 46%;       /* #3D7EB0 River mist */
+
+    --lavender-50: 262 45% 96%;
+    --lavender-100: 262 40% 90%;
+    --lavender-400: 262 34% 64%;
+    --lavender-500: 262 32% 52%;  /* #7B5EA8 Pressed wisteria */
+
+    --border-subtle: 33 22% 88%;
+    --border-strong: 31 18% 79%;
+  }
+
+  /* =========================================================================
+     THEME 1: AVOCADO PICNIC (Authentic Kawaii Stationery Palette)
+     Warm vanilla-butter cream + creamy lime avocado flesh + deep forest rind
+     + warm glossy chestnut pit brown + rosy heart blush coral.
+     ========================================================================= */
+  [data-theme="avocado"] {
+    --bg-canvas: 70 55% 96%;      /* #F8FAEE Warm butter-cream stationary */
+    --bg-subtle: 78 48% 90%;      /* #EAF2D8 Creamy inner avocado flesh */
+    --bg-card: 52 75% 99%;        /* #FFFDF8 Crisp opaque warm milk-cream card */
+    --bg-elevated: 0 0% 100%;     /* #FFFFFF Die-cut sticker white */
+
+    --ink-900: 108 34% 15%;       /* #1E3319 Deep forest avocado rind ink */
+    --ink-700: 100 22% 27%;       /* #3D5436 Warm olive bark */
+    --ink-500: 94 15% 40%;        /* #607557 Soft sage leaf */
+    --ink-400: 90 13% 54%;        /* #87997B Muted pistachio */
+
+    /* Lush Avocado Rind & Butter-Lime Flesh Greens */
+    --sage-50: 78 62% 94%;        /* #F2F9E4 Creamy butter-lime */
+    --sage-100: 84 52% 87%;       /* #E0F0CA Soft avocado flesh */
+    --sage-200: 90 45% 75%;       /* #C1DFA0 Pastel gingham green */
+    --sage-300: 98 38% 58%;       /* #8DBE6D Fresh avocado rim */
+    --sage-500: 106 36% 37%;      /* #4B803C Rich avocado rind green */
+    --sage-600: 108 39% 29%;      /* #36672B Deep orchard rind */
+    --sage-700: 110 42% 22%;      /* #254F1E Dark forest outline */
+
+    /* Rosy Kawaii Cheek & Floating Heart Coral (from avo-besties.jpg) */
+    --peach-50: 5 85% 96%;        /* #FEF0EF Soft blush tint */
+    --peach-100: 5 78% 91%;       /* #FCDAD7 Rosy cheek pill */
+    --peach-200: 5 72% 83%;       /* #F7B8B3 Kawaii heart border */
+    --peach-400: 4 68% 69%;       /* #EE847D Floating heart coral */
+    --peach-500: 4 62% 59%;       /* #DF635B Warm heart coral */
+    --peach-600: 4 58% 49%;
+
+    /* Iconic Glossy Chestnut Avocado Pit Brown */
+    --amber-50: 30 58% 95%;       /* #FAF2EB Soft hazelnut cream */
+    --amber-100: 28 50% 88%;      /* #EFE0D3 Warm pit latte */
+    --amber-400: 24 46% 50%;      /* #BA6F45 Glossy chestnut pit highlight */
+    --amber-500: 22 48% 38%;      /* #904E32 Rich avocado pit brown */
+
+    /* Sage Butterfly Mint */
+    --sky-50: 150 42% 95%;
+    --sky-100: 150 38% 88%;
+    --sky-400: 154 34% 52%;
+    --sky-500: 156 38% 39%;       /* #3D896D Sage butterfly wing */
+
+    /* Sakura Blossom Pink */
+    --lavender-50: 342 60% 96%;
+    --lavender-100: 342 52% 91%;
+    --lavender-400: 342 48% 68%;
+    --lavender-500: 342 44% 55%;
+
+    --border-subtle: 84 34% 82%;  /* #CFE0BC Soft pistachio border */
+    --border-strong: 88 28% 70%;  /* #B0C999 Crisp matcha border */
+  }
+
+  /* =========================================================================
+     THEME 2: CAPYBARA LATTE (Warm Oat Milk, Caramel Mocha, Cocoa Hearts & Yuzu)
+     ========================================================================= */
+  [data-theme="capybara"] {
+    --bg-canvas: 33 48% 95%;      /* #FAF4EC Warm oat-milk cream */
+    --bg-subtle: 31 38% 89%;      /* #EFE3D5 Toasted biscuit / milk-tea */
+    --bg-card: 36 75% 99%;        /* #FFFDF9 Crisp marshmallow-cream sticker card */
+    --bg-elevated: 0 0% 100%;     /* #FFFFFF Pure sticker white */
+
+    --ink-900: 25 38% 14%;        /* #312116 Deep espresso cocoa ink */
+    --ink-700: 25 26% 28%;        /* #5A4334 Roasted mocha body */
+    --ink-500: 26 18% 43%;        /* #816B5A Soft cinnamon bark */
+    --ink-400: 27 15% 58%;        /* #A49283 Warm chai whisper */
+
+    /* Primary Brand Slots (--sage-*) Mapped to Warm Caramel & Mocha Capybara Fur! */
+    --sage-50: 31 52% 95%;        /* #FAF1E8 Soft oat latte */
+    --sage-100: 30 44% 88%;       /* #EFE0D1 Warm caramel foam */
+    --sage-200: 28 38% 77%;       /* #DBC1A9 Milk-tea tan */
+    --sage-300: 27 34% 60%;       /* #BA9677 Capybara golden fur */
+    --sage-500: 25 38% 36%;       /* #7F5539 Rich Capybara mocha primary */
+    --sage-600: 25 42% 28%;       /* #654129 Deep roasted cocoa */
+    --sage-700: 24 45% 21%;       /* #4E301D Dark chocolate */
+
+    /* Secondary (--peach-*) Mapped to Sweet Yuzu Tangerine & Rosy Cheek Blush */
+    --peach-50: 26 88% 96%;
+    --peach-100: 25 82% 90%;
+    --peach-200: 24 78% 80%;
+    --peach-400: 23 80% 62%;
+    --peach-500: 22 76% 53%;      /* #E2762C Bright Yuzu tangerine orange */
+    --peach-600: 21 74% 44%;
+
+    /* Tertiary (--amber-*) Mapped to Golden Croissant & Honey Boba */
+    --amber-50: 37 78% 95%;
+    --amber-100: 36 70% 88%;
+    --amber-400: 33 66% 54%;
+    --amber-500: 31 62% 44%;      /* #B6772B Golden brown croissant */
+
+    /* Refreshing Onsen Water Blue-Teal */
+    --sky-50: 196 48% 95%;
+    --sky-100: 196 44% 88%;
+    --sky-400: 198 42% 54%;
+    --sky-500: 200 45% 42%;       /* #3B7B9B Warm hot-spring water */
+
+    /* Soft Berry Milk-Tea Rose */
+    --lavender-50: 12 52% 96%;
+    --lavender-100: 12 45% 90%;
+    --lavender-400: 12 38% 64%;
+    --lavender-500: 12 36% 51%;   /* #B16354 Cozy rosy blush */
+
+    --border-subtle: 30 32% 83%;  /* #E3D3C3 Soft latte border */
+    --border-strong: 28 28% 71%;  /* #CCB49E Toasted biscuit border */
+  }
+
+  /* =========================================================================
+     THEME 3: ROSE & CHERRY JOURNAL (Dusty Rose Gingham, Parchment & Crimson)
+     ========================================================================= */
+  [data-theme="coquette"] {
+    --bg-canvas: 6 48% 97%;       /* #FCF4F3 Blush cream linen */
+    --bg-subtle: 8 38% 92%;       /* #F4E4E2 Soft rose parchment */
+    --bg-card: 18 70% 99%;        /* #FFFDFC Crisp warm ivory card */
+    --bg-elevated: 0 0% 100%;
+
+    --ink-900: 352 34% 16%;       /* #371B1E Deep burgundy espresso ink */
+    --ink-700: 354 22% 30%;       /* #5D3C40 Warm rosewood */
+    --ink-500: 356 15% 45%;       /* #846266 Muted mauve bark */
+    --ink-400: 358 13% 60%;       /* #A68B8E Dusty rose whisper */
+
+    --sage-50: 354 55% 96%;
+    --sage-100: 354 48% 90%;
+    --sage-200: 354 42% 80%;
+    --sage-300: 354 38% 64%;
+    --sage-500: 353 42% 39%;      /* #8D3A45 Vintage crimson rose primary */
+    --sage-600: 353 46% 31%;      /* #742B35 Deep cherry wine */
+    --sage-700: 353 50% 23%;
+
+    --peach-50: 10 80% 96%;
+    --peach-100: 10 74% 90%;
+    --peach-200: 10 68% 81%;
+    --peach-400: 8 66% 63%;
+    --peach-500: 6 62% 52%;       /* #D2493D Sweet strawberry red */
+    --peach-600: 6 62% 43%;
+
+    --amber-50: 34 65% 95%;
+    --amber-100: 33 56% 88%;
+    --amber-400: 31 50% 52%;
+    --amber-500: 29 48% 41%;      /* #9B6436 Antique burnt parchment */
+
+    --sky-50: 204 45% 95%;
+    --sky-100: 204 42% 89%;
+    --sky-400: 205 38% 56%;
+    --sky-500: 206 42% 44%;
+
+    --lavender-50: 336 52% 96%;
+    --lavender-100: 336 46% 90%;
+    --lavender-400: 336 40% 65%;
+    --lavender-500: 336 38% 52%;
+
+    --border-subtle: 6 32% 85%;
+    --border-strong: 6 28% 74%;
+  }
+
+  .dark,
+  [data-theme="dusk"] {
+    /* Firefly Dusk — Warm Evening Conservatory */
+    --bg-canvas: 28 11% 9%;
+    --bg-subtle: 28 10% 12%;
+    --bg-card: 28 10% 15%;
+    --bg-elevated: 28 10% 19%;
+
+    --ink-900: 36 33% 94%;
+    --ink-700: 34 18% 78%;
+    --ink-500: 32 11% 61%;
+    --ink-400: 30 8% 46%;
+
+    --sage-50: 138 20% 17%;
+    --sage-100: 138 22% 22%;
+    --sage-200: 138 22% 29%;
+    --sage-300: 138 24% 42%;
+    --sage-500: 138 30% 56%;
+    --sage-600: 138 32% 64%;
+    --sage-700: 138 35% 74%;
+
+    --peach-50: 15 32% 18%;
+    --peach-100: 15 34% 24%;
+    --peach-200: 15 36% 32%;
+    --peach-400: 15 62% 64%;
+    --peach-500: 15 68% 68%;
+    --peach-600: 15 72% 75%;
+
+    --amber-50: 37 32% 18%;
+    --amber-100: 37 35% 24%;
+    --amber-400: 38 76% 62%;
+    --amber-500: 38 80% 66%;
+
+    --sky-50: 206 30% 18%;
+    --sky-100: 206 32% 24%;
+    --sky-400: 205 55% 64%;
+    --sky-500: 205 60% 68%;
+
+    --lavender-50: 262 24% 19%;
+    --lavender-100: 262 26% 25%;
+    --lavender-400: 262 45% 70%;
+    --lavender-500: 262 50% 74%;
+
+    --border-subtle: 28 10% 21%;
+    --border-strong: 28 11% 29%;
+  }
+
+  [data-contrast="high"] {
+    --border-subtle: 24 18% 60%;
+    --border-strong: 24 24% 40%;
+    --ink-500: 24 18% 25%;
+  }
+
+  .dark[data-contrast="high"] {
+    --border-subtle: 34 18% 42%;
+    --border-strong: 34 24% 62%;
+    --ink-500: 34 22% 80%;
+  }
+
+  * {
+    @apply border-border-subtle;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-canvas text-ink-900 transition-colors duration-500;
+    min-height: 100vh;
+  }
+
+  /* Ambient radial glow for Linen & Dusk (Avocado uses its own crisp stationery canvas!) */
+  :root body,
+  [data-theme="linen"] body,
+  [data-theme="dusk"] body {
+    background-image:
+      radial-gradient(ellipse 80% 50% at 15% -5%, hsl(var(--sage-200) / 0.35), transparent 60%),
+      radial-gradient(ellipse 65% 45% at 88% 5%, hsl(var(--peach-100) / 0.42), transparent 55%),
+      radial-gradient(ellipse 70% 55% at 50% 105%, hsl(var(--amber-100) / 0.25), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  /* Subtle organic botanical paper grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.018;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+/* =========================================================================
+   AVOCADO PICNIC STATIONERY SURFACES & SEAMLESS PATTERNS
+   Zero screenshot grey bars, zero seams, crisp opaque die-cut sticker cards!
+   ========================================================================= */
+
+/* Crisp Opaque Die-Cut Sticker Cards in Avocado & Capybara Themes */
+[data-theme="avocado"] .bloom-organic-card {
+  background-color: #FFFDF8 !important;
+  backdrop-filter: none !important;
+  border-color: #CBE0B4 !important;
+  box-shadow:
+    0 0 0 3.5px #FFFFFF,
+    0 12px 28px -8px rgba(56, 89, 42, 0.10),
+    0 2px 6px -1px rgba(56, 89, 42, 0.05);
+}
+
+[data-theme="capybara"] .bloom-organic-card {
+  background-color: #FFFDF9 !important;
+  backdrop-filter: none !important;
+  border-color: #DECBB8 !important;
+  box-shadow:
+    0 0 0 3.5px #FFFFFF,
+    0 12px 28px -8px rgba(92, 60, 36, 0.11),
+    0 2px 6px -1px rgba(92, 60, 36, 0.06);
+}
+
+[data-theme="avocado"] header > div,
+[data-theme="capybara"] header > div,
+[data-theme="coquette"] header > div {
+  background-color: rgba(255, 253, 251, 0.96) !important;
+  box-shadow:
+    0 0 0 3px #FFFFFF,
+    0 10px 26px -8px rgba(72, 56, 38, 0.11);
+}
+
+[data-theme="coquette"] .bloom-organic-card {
+  background-color: #FFFDFC !important;
+  backdrop-filter: none !important;
+  border-color: #E8CBCB !important;
+  box-shadow:
+    0 0 0 3.5px #FFFFFF,
+    0 12px 28px -8px rgba(112, 52, 60, 0.11),
+    0 2px 6px -1px rgba(112, 52, 60, 0.05);
+}
+
+/* Rose & Cherry Journal Wallpapers */
+.coq-wallpaper-pink-gingham {
+  background-color: #FCF6F5;
+  background-image:
+    linear-gradient(90deg, rgba(219, 165, 168, 0.28) 50%, transparent 50%),
+    linear-gradient(rgba(219, 165, 168, 0.28) 50%, transparent 50%);
+  background-size: 64px 64px;
+}
+
+.coq-wallpaper-strawberry-gingham {
+  background-color: #FDF6F5;
+  background-image: url("data:image/svg+xml,%3Csvg width='112' height='112' viewBox='0 0 112 112' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3Crect x='0' y='0' width='56' height='112' fill='%23E5A8AD' opacity='0.28'/%3E%3Crect x='0' y='0' width='112' height='56' fill='%23E5A8AD' opacity='0.28'/%3E%3C!-- Mini Embroidered Strawberry --%3E%3Cg transform='translate(76,74)'%3E%3Cpath d='M8 4 C3 4 2 9 4 14 C5.5 17.5 7 19 8 19 C9 19 10.5 17.5 12 14 C14 9 13 4 8 4Z' fill='%23C9383E' opacity='0.78'/%3E%3Cpath d='M5 4 Q8 1 11 4 Q8 6 5 4Z' fill='%235E8C4A' opacity='0.85'/%3E%3Ccircle cx='6.5' cy='9' r='0.7' fill='%23FFF5E4'/%3E%3Ccircle cx='9.5' cy='10' r='0.7' fill='%23FFF5E4'/%3E%3Ccircle cx='8' cy='13.5' r='0.7' fill='%23FFF5E4'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 112px 112px;
+}
+
+.coq-wallpaper-parchment-bloom {
+  background-color: #F7EFE6;
+  background-image:
+    radial-gradient(ellipse 75% 60% at 18% 12%, rgba(244, 206, 210, 0.42), transparent 65%),
+    radial-gradient(ellipse 70% 55% at 85% 88%, rgba(214, 184, 156, 0.36), transparent 65%);
+}
+
+/* =========================================================================
+   CAPYBARA LATTE SEAMLESS STATIONERY PATTERNS
+   ========================================================================= */
+
+/* 1. Latte Heart Gingham (Matches Images 3 & 4 — oat-cream & taupe check with tiny chocolate hearts!) */
+.capy-wallpaper-heart-gingham {
+  background-color: #FBF7F0;
+  background-image: url("data:image/svg+xml,%3Csvg width='96' height='96' viewBox='0 0 96 96' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3Crect x='0' y='0' width='48' height='96' fill='%23C9AD90' opacity='0.28'/%3E%3Crect x='0' y='0' width='96' height='48' fill='%23C9AD90' opacity='0.28'/%3E%3C!-- Tiny Dark Chocolate Heart in Cream Square --%3E%3Cpath d='M72 77C72 77 66.5 72.5 66.5 69C66.5 67 68.2 65.8 69.8 66.4C70.9 66.8 71.5 67.8 72 68.6C72.5 67.8 73.1 66.8 74.2 66.4C75.8 65.8 77.5 67 77.5 69C77.5 72.5 72 77 72 77Z' fill='%23633F29' opacity='0.78'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+}
+
+/* 2. Vanilla Plaid & Mini Caramel Capybaras (Matches Image 5!) */
+.capy-wallpaper-cream-plaid {
+  background-color: #FFFDF8;
+  background-image: url("data:image/svg+xml,%3Csvg width='144' height='144' viewBox='0 0 144 144' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3Crect x='0' y='0' width='22' height='144' fill='%23EADCC9' opacity='0.48'/%3E%3Crect x='72' y='0' width='22' height='144' fill='%23EADCC9' opacity='0.48'/%3E%3Crect x='0' y='0' width='144' height='22' fill='%23EADCC9' opacity='0.48'/%3E%3Crect x='0' y='72' width='144' height='22' fill='%23EADCC9' opacity='0.48'/%3E%3C!-- Mini Chubby Capybara --%3E%3Cg transform='translate(34,34)'%3E%3Cellipse cx='14' cy='15' rx='11' ry='8.5' fill='%23DF9E60' opacity='0.65'/%3E%3Cellipse cx='7' cy='14' rx='4.5' ry='5' fill='%238F603E' opacity='0.65'/%3E%3Ccircle cx='12' cy='12' r='1.1' fill='%233A2314'/%3E%3Ccircle cx='17' cy='7' r='2.3' fill='%238F603E' opacity='0.65'/%3E%3C/g%3E%3C!-- Mocha Heart --%3E%3Cpath d='M116 119C116 119 109 114 109 109.8C109 107.5 111 106.2 113 106.8C114.5 107.2 115.4 108.4 116 109.4C116.6 108.4 117.5 107.2 119 106.8C121 106.2 123 107.5 123 109.8C123 114 116 119 116 119Z' fill='%23B88B6C' opacity='0.58'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 144px 144px;
+}
+
+/* 3. Cozy Camel Flannel Tartan (Matches Image 2!) */
+.capy-wallpaper-camel-tartan {
+  background-color: #EEDEC9;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(168, 132, 98, 0.22) 0px, rgba(168, 132, 98, 0.22) 28px, transparent 28px, transparent 64px, rgba(255, 250, 242, 0.45) 64px, rgba(255, 250, 242, 0.45) 72px),
+    repeating-linear-gradient(0deg, rgba(168, 132, 98, 0.22) 0px, rgba(168, 132, 98, 0.22) 28px, transparent 28px, transparent 64px, rgba(255, 250, 242, 0.45) 64px, rgba(255, 250, 242, 0.45) 72px);
+}
+
+/* 4. Milk-Tea Biscuit Canvas with Hollow Cocoa Stars & Mini Yuzu (Matches Image 1!) */
+.capy-wallpaper-milk-tea-stars {
+  background-color: #F2E2D0;
+  background-image: url("data:image/svg+xml,%3Csvg width='130' height='130' viewBox='0 0 130 130' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3C!-- Hollow Cocoa Star --%3E%3Cpath d='M36 22L39.5 30L48 31L41.5 37L43.2 45.5L36 41L28.8 45.5L30.5 37L24 31L32.5 30Z' stroke='%237A583E' stroke-width='2.6' stroke-linejoin='round' opacity='0.48'/%3E%3C!-- Tiny Yuzu Tangerine --%3E%3Ccircle cx='96' cy='88' r='6.5' fill='%23E88635' opacity='0.52'/%3E%3Cpath d='M96 81.5Q101 78 102.5 81.8Q99 83.5 96 81.5Z' fill='%23689F4E' opacity='0.6'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 130px 130px;
+}
+
+/* 5. Warm Mocha & Oat Plaid (Matches Image 6!) */
+.capy-wallpaper-cocoa-plaid {
+  background-color: #EFE5DA;
+  background-image:
+    linear-gradient(90deg, rgba(138, 108, 84, 0.20) 50%, transparent 50%),
+    linear-gradient(rgba(138, 108, 84, 0.20) 50%, transparent 50%);
+  background-size: 60px 60px;
+}
+
+/* 1. Seamless Pastel Pistachio Picnic Gingham (Matches Images 3, 4 & 6!) */
+.avo-wallpaper-gingham {
+  background-color: #FCFDF6;
+  background-image:
+    linear-gradient(90deg, rgba(173, 218, 138, 0.30) 50%, transparent 50%),
+    linear-gradient(rgba(173, 218, 138, 0.30) 50%, transparent 50%);
+  background-size: 72px 72px;
+}
+
+/* 2. Seamless Soft Olive & Vanilla Watercolor Plaid (Matches Image 5 without any grey bar!) */
+.avo-wallpaper-olive-plaid {
+  background-color: #FBF9EC;
+  background-image:
+    linear-gradient(90deg, rgba(164, 192, 132, 0.25) 46%, transparent 46%),
+    linear-gradient(rgba(164, 192, 132, 0.25) 46%, transparent 46%);
+  background-size: 56px 56px;
+}
+
+/* 3. Seamless Buttery Cream with Mini Kawaii Avos, Hearts & Stars (Matches Images 1 & 7!) */
+.avo-wallpaper-cream-doodles {
+  background-color: #FAF6E6;
+  background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3C!-- Mini Kawaii Avocado --%3E%3Cg transform='translate(28,24) rotate(-12)'%3E%3Cpath d='M16 4C11 4 8 10 7 16C5 23 9 30 16 30C23 30 27 23 25 16C24 10 21 4 16 4Z' fill='%236B9E54' opacity='0.45'/%3E%3Cpath d='M16 6.5C12 6.5 10 11 9 16.5C8 22 10.5 27.5 16 27.5C21.5 27.5 24 22 23 16.5C22 11 20 6.5 16 6.5Z' fill='%23EAF4C8' opacity='0.85'/%3E%3Ccircle cx='16' cy='20' r='5' fill='%239B5E3A' opacity='0.55'/%3E%3C/g%3E%3C!-- Coral Heart --%3E%3Cpath d='M102 38C102 38 96 34 96 30C96 28 97.8 26.8 99.5 27.3C100.8 27.7 101.5 28.6 102 29.5C102.5 28.6 103.2 27.7 104.5 27.3C106.2 26.8 108 28 108 30C108 34 102 38 102 38Z' fill='%23EA847D' opacity='0.45'/%3E%3C!-- Sparkle Star --%3E%3Cpath d='M88 96L90 101L95 103L90 105L88 110L86 105L81 103L86 101Z' fill='%23D6A448' opacity='0.42'/%3E%3C!-- Little Sprout Leaf --%3E%3Cpath d='M36 104Q44 96 48 104Q41 110 36 104Z' fill='%237EB065' opacity='0.45'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 140px 140px;
+}
+
+/* 4. Seamless Mint Blossom & White Hearts Pattern (Matches Image 9!) */
+.avo-wallpaper-mint-blossom {
+  background-color: #E3F6EA;
+  background-image: url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3C!-- White Heart --%3E%3Cpath d='M30 36C30 36 23 31 23 26.5C23 24 25 22.8 27 23.4C28.5 23.8 29.4 25 30 26C30.6 25 31.5 23.8 33 23.4C35 22.8 37 24 37 26.5C37 31 30 36 30 36Z' fill='%23FFFFFF' opacity='0.85'/%3E%3C!-- Pink 5-Petal Sakura Blossom --%3E%3Cg transform='translate(88,34)'%3E%3Ccircle cx='0' cy='-5' r='4.2' fill='%23F7B5B8' opacity='0.65'/%3E%3Ccircle cx='4.7' cy='-1.5' r='4.2' fill='%23F7B5B8' opacity='0.65'/%3E%3Ccircle cx='2.9' cy='4' r='4.2' fill='%23F7B5B8' opacity='0.65'/%3E%3Ccircle cx='-2.9' cy='4' r='4.2' fill='%23F7B5B8' opacity='0.65'/%3E%3Ccircle cx='-4.7' cy='-1.5' r='4.2' fill='%23F7B5B8' opacity='0.65'/%3E%3Ccircle cx='0' cy='0' r='2.5' fill='%23FFF5B8'/%3E%3C/g%3E%3C!-- Dotted Trail --%3E%3Cpath d='M24 88 Q 48 76 72 92' stroke='%23FFFFFF' stroke-width='2' stroke-dasharray='2 5' stroke-linecap='round'/%3E%3C!-- Tiny Leaf --%3E%3Cpath d='M86 88Q94 80 98 88Q91 94 86 88Z' fill='%2378B368' opacity='0.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+
+/* 5. Handmade Matcha Felt Watercolor Paper (Matches Image 2!) */
+.avo-wallpaper-matcha-paper {
+  background-color: #EBF4D8;
+  background-image:
+    radial-gradient(ellipse 75% 60% at 20% 10%, rgba(255, 253, 240, 0.7), transparent 65%),
+    radial-gradient(ellipse 70% 55% at 85% 90%, rgba(183, 219, 148, 0.38), transparent 65%);
+}
+
+/* Cork / Warm Linen Atelier Texture -> Becomes Pastel Gingham Picnic Cloth in Avocado Theme! */
+.atelier-linen {
+  background-color: hsl(var(--bg-subtle));
+  background-image:
+    radial-gradient(hsl(var(--ink-500) / 0.14) 1px, transparent 0),
+    radial-gradient(hsl(var(--sage-500) / 0.08) 1px, transparent 0);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+[data-theme="avocado"] .atelier-linen {
+  background-color: #FBFDF4;
+  background-image:
+    linear-gradient(90deg, rgba(166, 212, 134, 0.34) 50%, transparent 50%),
+    linear-gradient(rgba(166, 212, 134, 0.34) 50%, transparent 50%);
+  background-size: 54px 54px;
+}
+
+[data-theme="capybara"] .atelier-linen {
+  background-color: #FCF8F2;
+  background-image:
+    linear-gradient(90deg, rgba(196, 166, 136, 0.30) 50%, transparent 50%),
+    linear-gradient(rgba(196, 166, 136, 0.30) 50%, transparent 50%);
+  background-size: 54px 54px;
+}
+
+/* Custom Organic Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--ink-400) / 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--ink-500) / 0.45);
+}
+
+/* Utility to hide scrollbars cleanly on horizontal pill bars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Accessible Focus Rings */
+.bloom-focus {
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

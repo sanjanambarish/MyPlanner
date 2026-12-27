@@ -1,0 +1,1702 @@
+import * as React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  addDays,
+  endOfMonth,
+  format,
+  getDaysInMonth,
+  isWithinInterval,
+  parseISO,
+  startOfMonth,
+  startOfWeek,
+} from 'date-fns';
+import {
+  ArrowUpRight,
+  Bell,
+  CalendarClock,
+  Check,
+  CircleDot,
+  Compass,
+  Download,
+  Droplets,
+  Feather,
+  FileSpreadsheet,
+  FileText,
+  Flame,
+  Footprints,
+  Heart,
+  MoonStar,
+  Palette,
+  Plus,
+  Settings2,
+  Sparkles,
+  Sprout,
+  Star,
+  Sun,
+  Timer,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { requestAndSubscribePush } from '@/lib/notifications';
+import {
+  useBloomStore,
+  type BloomTask,
+  type CategoryTone,
+  type MoodState,
+} from '@/store/useBloomStore';
+import { cn, formatHour, getTimeGreeting } from '@/lib/utils';
+import { pageTransitionVariants, SPRING_GENTLE, SPRING_TACTILE } from '@/lib/motion';
+import { OrganicCard } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { NumberTicker } from '@/components/ui/NumberTicker';
+import { ProgressRing } from '@/components/ui/ProgressRing';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/Dialog';
+import { EmptySanctuary, Input, PebbleBadge, Textarea } from '@/components/ui/Inputs';
+import { AvocadoPitCheckIcon } from '@/components/shell/AvocadoStationeryArt';
+import { CapybaraYuzuCheckIcon } from '@/components/shell/CapybaraStationeryArt';
+import { type ThemeId } from '@/lib/themes';
+
+const CATEGORY_META: Record<
+  CategoryTone,
+  { label: string; badge: 'sage' | 'amber' | 'sky' | 'peach' | 'lavender'; dot: string }
+> = {
+  work: { label: 'Craft & Work', badge: 'sage', dot: 'bg-sage-500' },
+  ritual: { label: 'Ritual', badge: 'amber', dot: 'bg-amber-500' },
+  fitness: { label: 'Movement', badge: 'sky', dot: 'bg-sky-500' },
+  'self-care': { label: 'Self-Care', badge: 'peach', dot: 'bg-peach-500' },
+  creative: { label: 'Creative', badge: 'lavender', dot: 'bg-lavender-500' },
+};
+
+const MOOD_OPTIONS: { id: MoodState; label: string; tone: string }[] = [
+  { id: 'radiant', label: 'Radiant', tone: 'bg-amber-100/80 text-amber-500 border-amber-400/40' },
+  { id: 'serene', label: 'Serene', tone: 'bg-sage-100/80 text-sage-600 border-sage-300/60' },
+  { id: 'grounded', label: 'Grounded', tone: 'bg-sky-100/80 text-sky-500 border-sky-400/40' },
+  { id: 'tender', label: 'Tender', tone: 'bg-peach-100/80 text-peach-500 border-peach-300/60' },
+  { id: 'tired', label: 'Gentle / Low', tone: 'bg-lavender-100/80 text-lavender-500 border-lavender-300/60' },
+];
+
+const PREDEFINED_UNFINISHED_REASONS = [
+  'Needed rest & recovery',
+  'Deep focus went to another priority',
+  'Energy felt low today',
+  'Unexpected life detour came up',
+  'Bigger than expected — splitting tomorrow',
+  'Waiting on someone else',
+  'Intentionally shifted to tomorrow',
+];
+
+const TaskRow: React.FC<{
+  task: BloomTask;
+  activeTheme?: ThemeId;
+  onToggle: (id: string, origin: { x: number; y: number }) => void;
+  onFocus: (id: string) => void;
+  onReflectReason: (task: BloomTask) => void;
+  onSetReminder: (id: string, enabled: boolean, time?: string) => void;
+  onDelete: (id: string) => void;
+}> = React.memo(
+  ({
+    task,
+    activeTheme = 'avocado',
+    onToggle,
+    onFocus,
+    onReflectReason,
+    onSetReminder,
+    onDelete,
+  }) => {
+    const [rippleKey, setRippleKey] = React.useState<number | null>(null);
+    const [editingAlarm, setEditingAlarm] = React.useState(false);
+    const meta = CATEGORY_META[task.category];
+
+  const handleCheck = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!task.completed) {
+      setRippleKey(Date.now());
+    }
+    onToggle(task.id, {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    });
+  };
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={SPRING_GENTLE}
+      className={cn(
+        'group relative overflow-hidden rounded-organic-md border px-4 py-3.5 transition-all',
+        task.completed
+          ? 'border-border-subtle/60 bg-canvas-subtle/45 opacity-75'
+          : 'border-border-subtle bg-canvas-card shadow-bloom-xs hover:border-sage-300/70 hover:shadow-bloom-sm'
+      )}
+    >
+      {/* Ripple Micro-animation on Check */}
+      <AnimatePresence>
+        {rippleKey ? (
+          <motion.span
+            key={rippleKey}
+            initial={{ scale: 0.1, opacity: 0.45 }}
+            animate={{ scale: 12, opacity: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.65, ease: 'easeOut' }}
+            onAnimationComplete={() => setRippleKey(null)}
+            className="pointer-events-none absolute left-6 top-1/2 h-8 w-8 -translate-y-1/2 rounded-full bg-sage-300/50"
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <div className="relative z-10 flex items-start gap-3.5">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.85 }}
+          transition={SPRING_TACTILE}
+          onClick={handleCheck}
+          aria-label={task.completed ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
+          aria-pressed={task.completed}
+          className={cn(
+            'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer bloom-focus overflow-hidden',
+            task.completed
+              ? activeTheme === 'avocado'
+                ? 'border-sage-600 bg-sage-200'
+                : activeTheme === 'capybara'
+                ? 'border-peach-500 bg-amber-100'
+                : 'border-sage-500 bg-sage-500 text-white'
+              : 'border-border-strong bg-canvas-subtle/60 hover:border-sage-500'
+          )}
+        >
+          <motion.span
+            initial={false}
+            animate={{ scale: task.completed ? 1 : 0 }}
+            transition={SPRING_TACTILE}
+            className="flex items-center justify-center w-full h-full"
+          >
+            {activeTheme === 'avocado' ? (
+              <AvocadoPitCheckIcon className="h-5 w-5" />
+            ) : activeTheme === 'capybara' ? (
+              <CapybaraYuzuCheckIcon className="h-5 w-5" />
+            ) : (
+              <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+            )}
+          </motion.span>
+        </motion.button>
+
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              'text-sm font-medium leading-snug transition-colors',
+              task.completed ? 'line-through text-ink-400' : 'text-ink-900'
+            )}
+          >
+            {task.title}
+          </p>
+
+          {/* Purpose / Why this task matters */}
+          {task.purpose ? (
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-500 leading-relaxed">
+              <Compass className="h-3 w-3 shrink-0 text-sage-500" aria-hidden="true" />
+              <span>{task.purpose}</span>
+            </p>
+          ) : null}
+
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <PebbleBadge tone={meta.badge} className="px-2.5 py-0.5 text-[11px]">
+              <span className={cn('h-1.5 w-1.5 rounded-full', meta.dot)} />
+              {meta.label}
+            </PebbleBadge>
+            <span className="font-mono text-[11px] text-ink-400">{task.durationMin}m</span>
+            {task.timeHint ? (
+              <span className="text-[11px] text-ink-400">· {task.timeHint}</span>
+            ) : null}
+            {task.essential && !task.completed ? (
+              <span className="text-[11px] font-medium text-peach-500">· Essential</span>
+            ) : null}
+
+            {/* Task Reminder Bell & Inline Time Picker */}
+            {!task.completed ? (
+              editingAlarm ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-sage-400 bg-sage-50 px-2 py-0.5">
+                  <Bell className="h-2.5 w-2.5 text-sage-600" />
+                  <input
+                    type="time"
+                    autoFocus
+                    defaultValue={task.reminderTime || '15:00'}
+                    aria-label={`Reminder time for ${task.title}`}
+                    onBlur={(e) => {
+                      setEditingAlarm(false);
+                      if (e.target.value) {
+                        onSetReminder(task.id, true, e.target.value);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        setEditingAlarm(false);
+                        onSetReminder(
+                          task.id,
+                          true,
+                          (e.target as HTMLInputElement).value
+                        );
+                      }
+                    }}
+                    className="bg-transparent font-mono text-[11px] font-semibold text-ink-900 focus:outline-none"
+                  />
+                  {task.reminderEnabled ? (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setEditingAlarm(false);
+                        onSetReminder(task.id, false, undefined);
+                      }}
+                      title="Turn off reminder"
+                      className="text-ink-400 hover:text-peach-600 cursor-pointer"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  ) : null}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingAlarm(true)}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer bloom-focus',
+                    task.reminderEnabled && task.reminderTime
+                      ? 'border-sage-400 bg-sage-50 text-sage-700 dark:text-sage-600'
+                      : 'border-border-subtle bg-canvas-subtle/70 text-ink-500 hover:border-sage-300 hover:text-ink-900'
+                  )}
+                >
+                  <Bell className="h-2.5 w-2.5 shrink-0" />
+                  {task.reminderEnabled && task.reminderTime
+                    ? `Remind ${task.reminderTime}`
+                    : 'Set reminder'}
+                </button>
+              )
+            ) : null}
+
+            {/* Unfinished End-of-Day Reflection Trigger or Recorded Reason Pill */}
+            {!task.completed ? (
+              <button
+                type="button"
+                onClick={() => onReflectReason(task)}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer bloom-focus',
+                  task.unfinishedReason
+                    ? 'border-amber-400/50 bg-amber-50 text-amber-500'
+                    : 'border-border-subtle bg-canvas-subtle/70 text-ink-500 hover:border-peach-300 hover:bg-peach-50/70 hover:text-peach-600'
+                )}
+              >
+                <Feather className="h-2.5 w-2.5 shrink-0" />
+                {task.unfinishedReason ? `Reason: ${task.unfinishedReason}` : 'Why unfinished?'}
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <span className="hidden sm:inline-flex rounded-full bg-sage-50 px-2 py-0.5 font-mono text-[10px] font-medium text-sage-600">
+            +{task.xp} XP
+          </span>
+          {!task.completed ? (
+            <button
+              type="button"
+              onClick={() => onFocus(task.id)}
+              title="Focus on this task"
+              aria-label={`Start Focus Mode for ${task.title}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 opacity-85 transition-colors hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus"
+            >
+              <Timer className="h-4 w-4" />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => onDelete(task.id)}
+            title="Release task"
+            aria-label={`Remove ${task.title}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all hover:bg-peach-50 hover:text-peach-600 cursor-pointer bloom-focus"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+});
+TaskRow.displayName = 'TaskRow';
+
+export const TodayPage: React.FC = () => {
+  const userName = useBloomStore((s) => s.userName);
+  const tasks = useBloomStore((s) => s.tasks);
+  const toggleTask = useBloomStore((s) => s.toggleTask);
+  const addTask = useBloomStore((s) => s.addTask);
+  const setTaskUnfinishedReason = useBloomStore((s) => s.setTaskUnfinishedReason);
+  const updateTaskReminder = useBloomStore((s) => s.updateTaskReminder);
+  const setNotificationStatus = useBloomStore((s) => s.setNotificationStatus);
+  const deleteTask = useBloomStore((s) => s.deleteTask);
+
+  const habits = useBloomStore((s) => s.habits);
+  const toggleHabit = useBloomStore((s) => s.toggleHabit);
+  const addHabit = useBloomStore((s) => s.addHabit);
+  const deleteHabit = useBloomStore((s) => s.deleteHabit);
+
+  const events = useBloomStore((s) => s.events);
+  const waterMl = useBloomStore((s) => s.waterMl);
+  const waterGoalMl = useBloomStore((s) => s.waterGoalMl);
+  const addWater = useBloomStore((s) => s.addWater);
+  const mood = useBloomStore((s) => s.mood);
+  const setMood = useBloomStore((s) => s.setMood);
+  const stepsToday = useBloomStore((s) => s.stepsToday);
+  const stepsGoal = useBloomStore((s) => s.stepsGoal);
+  const todayIntention = useBloomStore((s) => s.todayIntention);
+  const setTodayIntention = useBloomStore((s) => s.setTodayIntention);
+  const theme = useBloomStore((s) => s.theme);
+  const setThemeStudioOpen = useBloomStore((s) => s.setThemeStudioOpen);
+  const setRoute = useBloomStore((s) => s.setRoute);
+  const setGoalsSubTab = useBloomStore((s) => s.setGoalsSubTab);
+  const setFocusTask = useBloomStore((s) => s.setFocusTask);
+  const setCompanionOpen = useBloomStore((s) => s.setCompanionOpen);
+
+  // Task composer state (Title + Purpose + Domain + Duration + Time + Essential)
+  const [taskFilter, setTaskFilter] = React.useState<'essential' | 'all' | CategoryTone>('all');
+  const [composerExpanded, setComposerExpanded] = React.useState(false);
+  const [newTaskTitle, setNewTaskTitle] = React.useState('');
+  const [newTaskPurpose, setNewTaskPurpose] = React.useState('');
+  const [newTaskCategory, setNewTaskCategory] = React.useState<CategoryTone>('work');
+  const [newTaskDuration, setNewTaskDuration] = React.useState<number>(25);
+  const [newTaskTimeHint, setNewTaskTimeHint] = React.useState<string>('');
+  const [newTaskReminderTime, setNewTaskReminderTime] = React.useState<string>('');
+  const [newTaskEssential, setNewTaskEssential] = React.useState<boolean>(true);
+  const [editingIntention, setEditingIntention] = React.useState(false);
+
+  // Download Tasks Analysis Modal state (Week or Month)
+  const [analysisModalOpen, setAnalysisModalOpen] = React.useState(false);
+  const [analysisRangeType, setAnalysisRangeType] = React.useState<'week' | 'month' | 'all'>('month');
+  const [selectedWeekStart, setSelectedWeekStart] = React.useState<string>(() =>
+    format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+  );
+  const [selectedMonthStr, setSelectedMonthStr] = React.useState<string>(() =>
+    format(new Date(), 'yyyy-MM')
+  );
+
+  // End-of-day Unfinished Task Reflection Dialog state
+  const [reflectingTask, setReflectingTask] = React.useState<BloomTask | null>(null);
+  const [selectedPresetReason, setSelectedPresetReason] = React.useState<string>('');
+  const [customReasonText, setCustomReasonText] = React.useState<string>('');
+
+  // Daily Roots Management state (Add / Remove)
+  const [managingRoots, setManagingRoots] = React.useState(false);
+  const [addingRootOpen, setAddingRootOpen] = React.useState(false);
+  const [newRootTitle, setNewRootTitle] = React.useState('');
+  const [newRootCategory, setNewRootCategory] = React.useState<CategoryTone>('ritual');
+  const [newRootCue, setNewRootCue] = React.useState('');
+
+  const greetingInfo = getTimeGreeting(userName);
+  const daysInThisMonth = getDaysInMonth(new Date());
+
+  // Holistic Daily Harmony Completion Calculation
+  const completedTasks = tasks.filter((t) => t.completed).length;
+  const uncompletedTasks = tasks.filter((t) => !t.completed);
+  const taskRatio = tasks.length > 0 ? completedTasks / tasks.length : 0;
+  const completedHabits = habits.filter((h) => h.completedToday).length;
+  const habitRatio = habits.length > 0 ? completedHabits / habits.length : 0;
+  const waterRatio = Math.min(1, waterMl / waterGoalMl);
+  const harmonyPercent = Math.round((taskRatio * 0.5 + habitRatio * 0.3 + waterRatio * 0.2) * 100);
+
+  // Today's events sorted chronologically
+  const todayEvents = React.useMemo(
+    () =>
+      events
+        .filter((e) => e.dayOffset === 0)
+        .toSorted((a, b) => a.startHour - b.startHour),
+    [events]
+  );
+
+  const currentHour = new Date().getHours() + new Date().getMinutes() / 60;
+  const nextEvent =
+    todayEvents.find((ev) => ev.startHour + ev.durationHours >= currentHour) ??
+    todayEvents[0];
+
+  const filteredTasks = React.useMemo(() => {
+    if (taskFilter === 'all') return tasks;
+    if (taskFilter === 'essential') return tasks.filter((t) => t.essential);
+    return tasks.filter((t) => t.category === taskFilter);
+  }, [tasks, taskFilter]);
+
+  const nextEssentialTask =
+    tasks.find((t) => !t.completed && t.essential) ?? tasks.find((t) => !t.completed);
+
+  const handleAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTaskTitle.trim()) return;
+    const hasReminder = Boolean(newTaskReminderTime.trim());
+    if (hasReminder && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+      const res = await requestAndSubscribePush();
+      setNotificationStatus(res.granted, res.backgroundPushConnected);
+    }
+    addTask({
+      title: newTaskTitle.trim(),
+      purpose: newTaskPurpose.trim() || undefined,
+      category: newTaskCategory,
+      essential: newTaskEssential,
+      durationMin: newTaskDuration,
+      timeHint: newTaskTimeHint.trim() || (hasReminder ? newTaskReminderTime : 'Today'),
+      reminderEnabled: hasReminder,
+      reminderTime: hasReminder ? newTaskReminderTime : undefined,
+    });
+    setNewTaskTitle('');
+    setNewTaskPurpose('');
+    setNewTaskTimeHint('');
+    setNewTaskReminderTime('');
+    setComposerExpanded(false);
+  };
+
+  const handleSetTaskReminder = async (id: string, enabled: boolean, time?: string) => {
+    if (enabled && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+      const res = await requestAndSubscribePush();
+      setNotificationStatus(res.granted, res.backgroundPushConnected);
+    }
+    updateTaskReminder(id, { reminderEnabled: enabled, reminderTime: time });
+  };
+
+  // Tasks filtered for Weekly or Monthly Analysis Export
+  const todayISO = format(new Date(), 'yyyy-MM-dd');
+  const analysisTasks = React.useMemo(() => {
+    return tasks.filter((t) => {
+      const taskDateStr = t.createdAt || todayISO;
+      if (analysisRangeType === 'all') return true;
+      if (analysisRangeType === 'month') {
+        return taskDateStr.startsWith(selectedMonthStr);
+      }
+      // 'week': 7-day window starting from selectedWeekStart
+      try {
+        const d = parseISO(taskDateStr);
+        const start = parseISO(selectedWeekStart);
+        const end = addDays(start, 6);
+        return isWithinInterval(d, { start, end });
+      } catch {
+        return true;
+      }
+    });
+  }, [tasks, analysisRangeType, selectedMonthStr, selectedWeekStart, todayISO]);
+
+  const analysisPeriodLabel = React.useMemo(() => {
+    if (analysisRangeType === 'all') return 'All Recorded Tasks';
+    if (analysisRangeType === 'month') {
+      try {
+        return format(parseISO(`${selectedMonthStr}-01`), 'MMMM yyyy');
+      } catch {
+        return selectedMonthStr;
+      }
+    }
+    try {
+      const start = parseISO(selectedWeekStart);
+      const end = addDays(start, 6);
+      return `${format(start, 'MMM d')} – ${format(end, 'MMM d, yyyy')}`;
+    } catch {
+      return selectedWeekStart;
+    }
+  }, [analysisRangeType, selectedMonthStr, selectedWeekStart]);
+
+  const downloadTasksCsv = () => {
+    const headers = [
+      'Date',
+      'Task Title',
+      'Purpose',
+      'Domain',
+      'Duration (min)',
+      'Status',
+      'Reason (If Unfinished)',
+    ];
+    const escapeCsv = (val: string) => `"${(val || '').replace(/"/g, '""')}"`;
+    const rows = analysisTasks.map((t) => [
+      escapeCsv(t.createdAt || todayISO),
+      escapeCsv(t.title),
+      escapeCsv(t.purpose || '—'),
+      escapeCsv(CATEGORY_META[t.category]?.label || t.category),
+      String(t.durationMin),
+      escapeCsv(t.completed ? 'Completed' : 'Not Completed'),
+      escapeCsv(t.completed ? '—' : t.unfinishedReason || 'No reason recorded yet'),
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bloomday-tasks-analysis-${analysisRangeType}-${todayISO}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadTasksPrintableHtml = () => {
+    const doneCount = analysisTasks.filter((t) => t.completed).length;
+    const rate = analysisTasks.length > 0 ? Math.round((doneCount / analysisTasks.length) * 100) : 0;
+    const esc = (s: string) =>
+      (s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const rowsHtml = analysisTasks
+      .map(
+        (t) => `
+        <tr>
+          <td>${esc(t.createdAt || todayISO)}</td>
+          <td><strong>${esc(t.title)}</strong></td>
+          <td>${esc(t.purpose || '—')}</td>
+          <td>${esc(CATEGORY_META[t.category]?.label || t.category)}</td>
+          <td class="${t.completed ? 'done' : 'pending'}">${
+          t.completed ? '✓ Completed' : 'Unfinished'
+        }</td>
+          <td>${esc(t.completed ? '—' : t.unfinishedReason || 'Not logged')}</td>
+        </tr>`
+      )
+      .join('');
+
+    const htmlDoc = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Bloomday Tasks Analysis — ${esc(analysisPeriodLabel)}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #FAF6F0; color: #26211D; padding: 36px; max-width: 1020px; margin: 0 auto; }
+    h1 { font-family: Georgia, serif; margin-bottom: 4px; }
+    .sub { color: #6E655F; font-size: 14px; margin-bottom: 24px; }
+    .stats { display: flex; gap: 16px; margin-bottom: 24px; }
+    .card { background: #FFFDF9; border: 1px solid #E3DCD2; border-radius: 16px; padding: 14px 20px; flex: 1; }
+    .card .num { font-size: 24px; font-weight: 700; color: #4B7B58; }
+    table { width: 100%; border-collapse: collapse; background: #FFFDF9; border-radius: 16px; overflow: hidden; border: 1px solid #E3DCD2; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #EFEAE2; font-size: 13px; vertical-align: top; }
+    th { background: #F2ECE3; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #524A43; }
+    .done { color: #3A6446; font-weight: 600; }
+    .pending { color: #C25E42; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Bloomday Tasks & Purpose Analysis</h1>
+  <div class="sub">Period: <strong>${esc(analysisPeriodLabel)}</strong> · Exported on ${esc(
+      format(new Date(), 'MMMM d, yyyy')
+    )}</div>
+  <div class="stats">
+    <div class="card"><div>Total Tasks</div><div class="num">${analysisTasks.length}</div></div>
+    <div class="card"><div>Completed</div><div class="num">${doneCount} (${rate}%)</div></div>
+    <div class="card"><div>Unfinished / Reflected</div><div class="num">${
+      analysisTasks.length - doneCount
+    }</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Task Title</th>
+        <th>Purpose</th>
+        <th>Domain</th>
+        <th>Status</th>
+        <th>Reason (If Unfinished)</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body>
+</html>`;
+
+    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bloomday-tasks-report-${analysisRangeType}-${todayISO}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleOpenReflection = (task: BloomTask) => {
+    setReflectingTask(task);
+    const existing = task.unfinishedReason ?? '';
+    if (PREDEFINED_UNFINISHED_REASONS.includes(existing)) {
+      setSelectedPresetReason(existing);
+      setCustomReasonText('');
+    } else {
+      setSelectedPresetReason('');
+      setCustomReasonText(existing);
+    }
+  };
+
+  const handleSaveReflection = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reflectingTask) return;
+    const combined =
+      selectedPresetReason && customReasonText.trim()
+        ? `${selectedPresetReason} — ${customReasonText.trim()}`
+        : customReasonText.trim() || selectedPresetReason;
+
+    setTaskUnfinishedReason(reflectingTask.id, combined);
+
+    // If opened during end-of-day check-in and more unfinished tasks lack reasons, keep calm or close
+    setReflectingTask(null);
+  };
+
+  const handleCreateRoot = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRootTitle.trim()) return;
+    addHabit({
+      title: newRootTitle.trim(),
+      category: newRootCategory,
+      cue: newRootCue.trim() || 'Daily gentle cue',
+    });
+    setNewRootTitle('');
+    setNewRootCue('');
+    setAddingRootOpen(false);
+  };
+
+  const handleStartFocus = (taskId: string) => {
+    setFocusTask(taskId);
+    setRoute('focus');
+  };
+
+  const openMonthlyRootsTracker = () => {
+    setGoalsSubTab('roots');
+    setRoute('goals');
+  };
+
+  return (
+    <motion.div
+      variants={pageTransitionVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      className="space-y-6"
+    >
+      {/* Top Emotional Greeting & "How Today Feels" Header */}
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono uppercase tracking-wider text-ink-500">
+            <span>{format(new Date(), 'EEEE, MMMM d')}</span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1 text-sage-600">
+              <Sun className="h-3.5 w-3.5" /> Sunlit Rhythm
+            </span>
+          </div>
+          <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight text-ink-900">
+            {greetingInfo.greeting}
+          </h1>
+
+          {editingIntention ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setEditingIntention(false);
+              }}
+              className="max-w-xl pt-1"
+            >
+              <Input
+                autoFocus
+                value={todayIntention}
+                onChange={(e) => setTodayIntention(e.target.value)}
+                onBlur={() => setEditingIntention(false)}
+                aria-label="Today's gentle intention"
+                className="h-9 text-sm"
+              />
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingIntention(true)}
+              title="Click to edit today's intention"
+              className="text-left text-sm sm:text-base text-ink-500 hover:text-ink-900 transition-colors cursor-pointer bloom-focus rounded-md"
+            >
+              “{todayIntention}”
+            </button>
+          )}
+        </div>
+
+        {/* How Today Feels — Gentle Check-in Selector */}
+        <div className="flex flex-col items-start lg:items-end gap-2">
+          <span className="text-xs font-medium text-ink-500">How today feels</span>
+          <div
+            role="radiogroup"
+            aria-label="How today feels"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {MOOD_OPTIONS.map((opt) => {
+              const selected = mood === opt.id;
+              return (
+                <motion.button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => setMood(opt.id)}
+                  className={cn(
+                    'rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer bloom-focus',
+                    selected
+                      ? cn(opt.tone, 'shadow-bloom-xs scale-[1.02]')
+                      : 'border-border-subtle bg-canvas-card/70 text-ink-500 hover:text-ink-900'
+                  )}
+                >
+                  {opt.label}
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Quiet Companion Whisper Bar */}
+      <OrganicCard
+        noPadding
+        className="border-sage-200/80 bg-gradient-to-r from-sage-50/90 via-canvas-card to-peach-50/65 px-5 py-3.5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            {theme === 'avocado' ? (
+              <img
+                src="/themes/avocado/avo-besties.jpg"
+                alt="Avocado Picnic companions"
+                className="h-12 w-12 shrink-0 rounded-2xl object-cover ring-3 ring-white shadow-bloom-xs"
+              />
+            ) : theme === 'capybara' ? (
+              <img
+                src="/themes/capybara/capy-frames-hi.jpg"
+                alt="Capybara Latte companion"
+                className="h-12 w-12 shrink-0 rounded-2xl object-cover object-top ring-3 ring-white shadow-bloom-xs"
+              />
+            ) : (
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage-500/15 text-sage-600">
+                <Sparkles className="h-4 w-4" />
+              </span>
+            )}
+            <p className="text-sm text-ink-700">
+              {mood === 'tired' || mood === 'tender' ? (
+                <>
+                  <strong className="font-medium text-ink-900">Gentle pace active:</strong> You marked
+                  today as {mood}. Focus only on your top essential priority and let the rest wait.
+                </>
+              ) : nextEvent ? (
+                <>
+                  <strong className="font-medium text-ink-900">Coming up:</strong> {nextEvent.title} at{' '}
+                  <span className="font-mono text-xs">{formatHour(nextEvent.startHour)}</span>. You still
+                  have calm breathing space between blocks.
+                </>
+              ) : (
+                <>
+                  <strong className="font-medium text-ink-900">Open horizon:</strong> Your calendar is
+                  clear—an ideal window for unhurried craft or rest.
+                </>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setThemeStudioOpen(true)}
+              className="text-xs"
+            >
+              <Palette className="h-3.5 w-3.5 text-sage-600" /> Backdrop
+            </Button>
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={() => setCompanionOpen(true)}
+            >
+              Ask Pip <ArrowUpRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      </OrganicCard>
+
+      {/* Main Constellation Grid: Centerpiece Ring + Surrounding Life Domains */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+        {/* CENTERPIECE COLUMN */}
+        <div className="lg:col-span-4 lg:order-2 space-y-6">
+          <OrganicCard elevated className="flex flex-col items-center text-center py-7">
+            <PebbleBadge tone="sage" className="mb-4">
+              <Sprout className="h-3.5 w-3.5" /> Today’s Living Harmony
+            </PebbleBadge>
+
+            <div className="my-2">
+              <ProgressRing
+                value={harmonyPercent}
+                size={236}
+                strokeWidth={15}
+                tone="sage"
+                showAura
+                ariaLabel="Today's overall harmony completion"
+              >
+                <span className="text-[11px] font-mono uppercase tracking-widest text-ink-400">
+                  Harmony
+                </span>
+                <div className="mt-1 font-serif text-5xl font-semibold tracking-tight text-ink-900">
+                  <NumberTicker value={harmonyPercent} suffix="%" className="font-serif" />
+                </div>
+                <span className="mt-1.5 text-xs text-ink-500 max-w-[140px]">
+                  {harmonyPercent >= 80
+                    ? 'Thriving in full bloom'
+                    : harmonyPercent >= 50
+                    ? 'Steady, unhurried flow'
+                    : 'Gently taking root'}
+                </span>
+              </ProgressRing>
+            </div>
+
+            <div className="mt-5 grid w-full grid-cols-3 gap-2.5 pt-3 border-t border-border-subtle/70">
+              <div className="rounded-organic-sm bg-canvas-subtle/70 p-2.5">
+                <p className="text-[11px] text-ink-500">Tasks</p>
+                <p className="mt-0.5 font-mono text-sm font-semibold text-ink-900">
+                  {completedTasks}/{tasks.length}
+                </p>
+              </div>
+              <div className="rounded-organic-sm bg-canvas-subtle/70 p-2.5">
+                <p className="text-[11px] text-ink-500">Roots</p>
+                <p className="mt-0.5 font-mono text-sm font-semibold text-sage-600">
+                  {completedHabits}/{habits.length}
+                </p>
+              </div>
+              <div className="rounded-organic-sm bg-canvas-subtle/70 p-2.5">
+                <p className="text-[11px] text-ink-500">Hydration</p>
+                <p className="mt-0.5 font-mono text-sm font-semibold text-sky-500">
+                  {Math.round((waterMl / waterGoalMl) * 100)}%
+                </p>
+              </div>
+            </div>
+
+            {nextEssentialTask ? (
+              <div className="mt-5 w-full rounded-organic-md bg-sage-50/80 border border-sage-200/70 p-3.5 text-left">
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-sage-600">
+                  <span>Suggested Focus</span>
+                  <span>{nextEssentialTask.durationMin} min</span>
+                </div>
+                <p className="mt-1 text-sm font-medium text-ink-900 line-clamp-1">
+                  {nextEssentialTask.title}
+                </p>
+                {nextEssentialTask.purpose ? (
+                  <p className="mt-0.5 text-[11px] text-ink-500 line-clamp-1">
+                    Purpose: {nextEssentialTask.purpose}
+                  </p>
+                ) : null}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => handleStartFocus(nextEssentialTask.id)}
+                  className="mt-3 w-full"
+                >
+                  <Timer className="h-3.5 w-3.5" /> Enter Focus Sanctuary
+                </Button>
+              </div>
+            ) : null}
+          </OrganicCard>
+
+          {/* Quick Health & Self-Care Pulse Card */}
+          <OrganicCard className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-serif text-lg font-medium text-ink-900">Body & Care</h2>
+                <p className="text-xs text-ink-500">Hydration, movement & sleep sanctuary</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRoute('health')}
+                className="text-xs font-medium text-sage-600 hover:underline cursor-pointer bloom-focus rounded"
+              >
+                Sanctuary →
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-organic-md border border-sky-400/25 bg-sky-50/60 p-3.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <Droplets className="h-4 w-4 text-sky-500" />
+                  <span className="font-mono text-xs text-sky-500">
+                    <NumberTicker value={waterMl} suffix=" ml" />
+                  </span>
+                </div>
+                <div className="my-2.5 h-1.5 w-full overflow-hidden rounded-full bg-sky-100">
+                  <motion.div
+                    className="h-full rounded-full bg-sky-500"
+                    animate={{ width: `${Math.min(100, (waterMl / waterGoalMl) * 100)}%` }}
+                    transition={SPRING_GENTLE}
+                  />
+                </div>
+                <Button
+                  variant="surface"
+                  size="sm"
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    addWater(250, { x: r.left + r.width / 2, y: r.top });
+                  }}
+                  className="h-8 text-xs border-sky-400/30 text-sky-500 hover:bg-sky-100/50"
+                >
+                  +250 ml Sip
+                </Button>
+              </div>
+
+              <div className="rounded-organic-md border border-peach-200/70 bg-peach-50/50 p-3.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <Footprints className="h-4 w-4 text-peach-500" />
+                  <span className="font-mono text-xs text-peach-600">
+                    <NumberTicker value={stepsToday} />
+                  </span>
+                </div>
+                <div className="my-2.5 h-1.5 w-full overflow-hidden rounded-full bg-peach-100">
+                  <motion.div
+                    className="h-full rounded-full bg-peach-500"
+                    animate={{ width: `${Math.min(100, (stepsToday / stepsGoal) * 100)}%` }}
+                    transition={SPRING_GENTLE}
+                  />
+                </div>
+                <span className="text-[11px] text-ink-500">
+                  Goal: {stepsGoal.toLocaleString()} steps
+                </span>
+              </div>
+            </div>
+          </OrganicCard>
+        </div>
+
+        {/* LEFT WING (5 cols): What Matters Today (Title + Purpose + Components + End-of-Day Reflection) */}
+        <div className="lg:col-span-5 lg:order-1 space-y-6">
+          <OrganicCard className="space-y-5">
+            <div className="flex flex-col gap-3.5">
+              <div className="space-y-1">
+                <h2 className="font-serif text-xl font-medium text-ink-900">What Matters Today</h2>
+                <p className="text-xs text-ink-500">
+                  Anchor every task with a clear purpose, set reminders, or download analysis
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAnalysisModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas-subtle/80 px-3.5 py-1.5 text-xs font-medium text-ink-700 hover:border-sage-400 hover:bg-sage-50 transition-colors cursor-pointer bloom-focus"
+                >
+                  <Download className="h-3.5 w-3.5 text-sage-600" /> Download Analysis
+                </button>
+                {uncompletedTasks.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextToReflect =
+                        uncompletedTasks.find((t) => !t.unfinishedReason) ?? uncompletedTasks[0];
+                      if (nextToReflect) handleOpenReflection(nextToReflect);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-peach-300/70 bg-peach-50/80 px-3.5 py-1.5 text-xs font-medium text-peach-600 hover:bg-peach-100/80 transition-colors cursor-pointer bloom-focus"
+                  >
+                    <MoonStar className="h-3.5 w-3.5" /> End-of-Day Reflection
+                  </button>
+                ) : tasks.length > 0 ? (
+                  <PebbleBadge tone="sage">
+                    <Heart className="h-3 w-3" /> All tended!
+                  </PebbleBadge>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Domain Filter Pills — Clean Wrapped Grid Without Horizontal Scrollbar */}
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: 'all', label: 'All Domains' },
+                  { id: 'essential', label: 'Essentials' },
+                  { id: 'work', label: 'Work' },
+                  { id: 'fitness', label: 'Fitness' },
+                  { id: 'self-care', label: 'Self-Care' },
+                  { id: 'ritual', label: 'Rituals' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setTaskFilter(tab.id)}
+                  className={cn(
+                    'rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer bloom-focus',
+                    taskFilter === tab.id
+                      ? 'bg-ink-900 text-canvas-card shadow-bloom-xs'
+                      : 'bg-canvas-subtle/80 text-ink-600 hover:text-ink-900'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Rich Task & Purpose Composer */}
+            <form
+              onSubmit={handleAddTask}
+              className="rounded-organic-md border border-border-subtle bg-canvas-subtle/45 p-4 space-y-3"
+            >
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Input
+                  value={newTaskTitle}
+                  onFocus={() => setComposerExpanded(true)}
+                  onChange={(e) => setNewTaskTitle(e.target.value)}
+                  placeholder="Task title — what would you like to tend to?"
+                  aria-label="Task title"
+                  className="flex-1 h-10 bg-canvas-card"
+                />
+                <Button type="submit" size="sm" className="h-10 px-4 shrink-0">
+                  <Plus className="h-4 w-4" /> Plant Task
+                </Button>
+              </div>
+
+              {/* Purpose + Other Task Components (Always visible when focused or toggleable) */}
+              <AnimatePresence initial={false}>
+                {(composerExpanded || newTaskTitle.trim().length > 0) ? (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="space-y-2.5 overflow-hidden pt-0.5"
+                  >
+                    <Input
+                      value={newTaskPurpose}
+                      onChange={(e) => setNewTaskPurpose(e.target.value)}
+                      placeholder="Purpose — why does this matter to you today?"
+                      aria-label="Task purpose"
+                      className="h-9 text-xs bg-canvas-card"
+                    />
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      <select
+                        value={newTaskCategory}
+                        onChange={(e) => setNewTaskCategory(e.target.value as CategoryTone)}
+                        aria-label="Task domain"
+                        className="h-9 rounded-organic-sm border border-border-subtle bg-canvas-card px-2.5 text-xs font-medium text-ink-700 focus:border-sage-500 focus:outline-none cursor-pointer"
+                      >
+                        <option value="work">Work & Craft</option>
+                        <option value="ritual">Ritual</option>
+                        <option value="fitness">Fitness</option>
+                        <option value="self-care">Self-Care</option>
+                        <option value="creative">Creative</option>
+                      </select>
+
+                      <select
+                        value={newTaskDuration}
+                        onChange={(e) => setNewTaskDuration(Number(e.target.value))}
+                        aria-label="Duration estimate"
+                        className="h-9 rounded-organic-sm border border-border-subtle bg-canvas-card px-2.5 text-xs font-medium text-ink-700 focus:border-sage-500 focus:outline-none cursor-pointer"
+                      >
+                        <option value={15}>15 min</option>
+                        <option value={25}>25 min</option>
+                        <option value={45}>45 min</option>
+                        <option value={60}>60 min</option>
+                        <option value={90}>90 min</option>
+                      </select>
+
+                      <Input
+                        value={newTaskTimeHint}
+                        onChange={(e) => setNewTaskTimeHint(e.target.value)}
+                        placeholder="Slot (e.g. 3 PM)"
+                        aria-label="Time hint"
+                        className="h-9 text-xs bg-canvas-card px-2.5"
+                      />
+
+                      <div
+                        title="Optional reminder notification time"
+                        className="flex h-9 items-center gap-1 rounded-organic-sm border border-border-subtle bg-canvas-card px-2"
+                      >
+                        <Bell className="h-3 w-3 shrink-0 text-sage-600" />
+                        <input
+                          type="time"
+                          value={newTaskReminderTime}
+                          aria-label="Task reminder time"
+                          onChange={(e) => setNewTaskReminderTime(e.target.value)}
+                          className="w-full bg-transparent font-mono text-[11px] text-ink-800 focus:outline-none cursor-pointer"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setNewTaskEssential((v) => !v)}
+                        aria-pressed={newTaskEssential}
+                        className={cn(
+                          'col-span-2 sm:col-span-1 inline-flex h-9 items-center justify-center gap-1 rounded-organic-sm border px-2 text-xs font-medium transition-colors cursor-pointer bloom-focus',
+                          newTaskEssential
+                            ? 'border-peach-400 bg-peach-50 text-peach-600'
+                            : 'border-border-subtle bg-canvas-card text-ink-500'
+                        )}
+                      >
+                        <Star className="h-3 w-3" /> Essential
+                      </button>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setComposerExpanded(true)}
+                    className="text-[11px] font-medium text-sage-600 hover:underline cursor-pointer"
+                  >
+                    + Add purpose, duration, domain & time window
+                  </button>
+                )}
+              </AnimatePresence>
+            </form>
+
+            {/* Animated Task List */}
+            <div className="space-y-2.5">
+              <AnimatePresence mode="popLayout" initial={false}>
+                {filteredTasks.length > 0 ? (
+                  filteredTasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      activeTheme={theme}
+                      onToggle={toggleTask}
+                      onFocus={handleStartFocus}
+                      onReflectReason={handleOpenReflection}
+                      onSetReminder={handleSetTaskReminder}
+                      onDelete={deleteTask}
+                    />
+                  ))
+                ) : (
+                  <EmptySanctuary
+                    title="Quiet clearing"
+                    description="Nothing demands your energy in this filter right now. Enjoy the stillness or plant a purposeful step."
+                  />
+                )}
+              </AnimatePresence>
+            </div>
+          </OrganicCard>
+        </div>
+
+        {/* RIGHT WING (3 cols): What Comes Next + Manageable Daily Roots */}
+        <div className="lg:col-span-3 lg:order-3 space-y-6">
+          {/* Today's Flowing Schedule */}
+          <OrganicCard className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-serif text-lg font-medium text-ink-900">What Comes Next</h2>
+                <p className="text-xs text-ink-500">Today’s unhurried rhythm</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRoute('calendar')}
+                aria-label="Open full calendar"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas-subtle text-ink-500 hover:text-ink-900 cursor-pointer bloom-focus"
+              >
+                <CalendarClock className="h-4 w-4" />
+              </button>
+            </div>
+
+            {todayEvents.length > 0 ? (
+              <div className="relative space-y-3 before:absolute before:bottom-3 before:left-[11px] before:top-3 before:w-px before:bg-border-subtle">
+                {todayEvents.map((ev) => {
+                  const isNext = nextEvent?.id === ev.id;
+                  const meta = CATEGORY_META[ev.category];
+                  return (
+                    <div key={ev.id} className="relative flex items-start gap-3 pl-1">
+                      <span
+                        className={cn(
+                          'mt-1.5 h-4 w-4 shrink-0 rounded-full border-2 border-canvas-card shadow-sm',
+                          isNext ? 'bg-peach-500 ring-4 ring-peach-200/70' : meta.dot
+                        )}
+                      />
+                      <div
+                        className={cn(
+                          'flex-1 rounded-organic-sm border p-3 transition-colors',
+                          isNext
+                            ? 'border-peach-200 bg-peach-50/55'
+                            : 'border-border-subtle/70 bg-canvas-subtle/40'
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] text-ink-500">
+                            {formatHour(ev.startHour)}
+                          </span>
+                          {isNext ? (
+                            <span className="rounded-full bg-peach-500 px-2 py-0.5 text-[10px] font-medium text-white">
+                              Up next
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-0.5 text-xs font-semibold text-ink-900">{ev.title}</p>
+                        {ev.location ? (
+                          <p className="text-[11px] text-ink-400">{ev.location}</p>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-organic-md border border-dashed border-border-subtle bg-canvas-subtle/40 p-4 text-center space-y-2">
+                <p className="text-xs text-ink-500">
+                  No time blocks scheduled for today yet.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRoute('calendar')}
+                  className="text-xs font-medium text-sage-600 hover:underline cursor-pointer"
+                >
+                  + Add schedule block in Calendar
+                </button>
+              </div>
+            )}
+          </OrganicCard>
+
+          {/* Daily Roots — Add, Remove & Jump to 30/31-Circle Monthly Tracker */}
+          <OrganicCard className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="font-serif text-lg font-medium text-ink-900 flex items-center gap-1.5">
+                  Daily Roots <Flame className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                </h2>
+                <p className="text-xs text-ink-500">Rest days nourish the soil</p>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setAddingRootOpen((o) => !o)}
+                  title="Add a new Daily Root"
+                  aria-label="Add a new Daily Root"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-sage-100 text-sage-700 hover:bg-sage-200 cursor-pointer bloom-focus"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManagingRoots((m) => !m)}
+                  title={managingRoots ? 'Done managing roots' : 'Manage or remove roots'}
+                  aria-pressed={managingRoots}
+                  className={cn(
+                    'inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer bloom-focus',
+                    managingRoots
+                      ? 'bg-ink-900 text-canvas-card'
+                      : 'bg-canvas-subtle text-ink-500 hover:text-ink-900'
+                  )}
+                >
+                  <Settings2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Inline Add Daily Root Form */}
+            <AnimatePresence>
+              {addingRootOpen ? (
+                <motion.form
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  onSubmit={handleCreateRoot}
+                  className="space-y-2 overflow-hidden rounded-organic-md border border-sage-200 bg-sage-50/50 p-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-ink-900">New Daily Root</span>
+                    <button
+                      type="button"
+                      onClick={() => setAddingRootOpen(false)}
+                      className="text-ink-400 hover:text-ink-700 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <Input
+                    required
+                    value={newRootTitle}
+                    onChange={(e) => setNewRootTitle(e.target.value)}
+                    placeholder="e.g., 10 pages before sleep"
+                    className="h-9 text-xs bg-canvas-card"
+                  />
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      value={newRootCategory}
+                      onChange={(e) => setNewRootCategory(e.target.value as CategoryTone)}
+                      className="h-8 rounded-organic-sm border border-border-subtle bg-canvas-card px-2 text-xs text-ink-700"
+                    >
+                      <option value="ritual">Ritual</option>
+                      <option value="work">Work</option>
+                      <option value="fitness">Fitness</option>
+                      <option value="self-care">Self-Care</option>
+                      <option value="creative">Creative</option>
+                    </select>
+                    <Input
+                      value={newRootCue}
+                      onChange={(e) => setNewRootCue(e.target.value)}
+                      placeholder="Cue (e.g. Morning)"
+                      className="h-8 text-xs bg-canvas-card px-2"
+                    />
+                  </div>
+                  <Button type="submit" size="sm" className="w-full h-8 text-xs">
+                    Plant Daily Root
+                  </Button>
+                </motion.form>
+              ) : null}
+            </AnimatePresence>
+
+            {/* Daily Roots List */}
+            <div className="space-y-3">
+              {habits.length === 0 ? (
+                <div className="rounded-organic-md border border-dashed border-border-subtle bg-canvas-subtle/40 p-4 text-center space-y-2">
+                  <p className="text-xs text-ink-500">
+                    No Daily Roots planted yet.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAddingRootOpen(true)}
+                    className="text-xs font-medium text-sage-600 hover:underline cursor-pointer"
+                  >
+                    + Plant your first Daily Root
+                  </button>
+                </div>
+              ) : null}
+              {habits.map((habit) => {
+                const monthlyCount = (habit.monthlyCompletedDays ?? []).length;
+                return (
+                  <div
+                    key={habit.id}
+                    className={cn(
+                      'group relative rounded-organic-md border p-3 transition-all',
+                      habit.completedToday
+                        ? 'border-sage-300/70 bg-sage-50/75'
+                        : 'border-border-subtle bg-canvas-card hover:border-sage-200'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          const r = e.currentTarget.getBoundingClientRect();
+                          toggleHabit(habit.id, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+                        }}
+                        aria-pressed={habit.completedToday}
+                        className="flex flex-1 items-center justify-between gap-2 text-left cursor-pointer bloom-focus rounded"
+                      >
+                        <span
+                          className={cn(
+                            'text-xs font-medium',
+                            habit.completedToday
+                              ? 'text-sage-700 dark:text-sage-600'
+                              : 'text-ink-900'
+                          )}
+                        >
+                          {habit.title}
+                        </span>
+                        <span
+                          className={cn(
+                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
+                            habit.completedToday
+                              ? 'border-sage-500 bg-sage-500 text-white'
+                              : 'border-border-strong bg-canvas-subtle'
+                          )}
+                        >
+                          {habit.completedToday ? <Check className="h-3 w-3 stroke-[2.8]" /> : null}
+                        </span>
+                      </button>
+
+                      {managingRoots ? (
+                        <button
+                          type="button"
+                          onClick={() => deleteHabit(habit.id)}
+                          aria-label={`Remove ${habit.title}`}
+                          title="Remove root"
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-peach-50 text-peach-600 hover:bg-peach-100 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {/* 7-Day Pebble Rhythm + Monthly Count */}
+                    <div className="mt-2.5 flex items-center justify-between">
+                      <div className="flex items-center gap-1">
+                        {habit.weekHistory.map((done, i) => (
+                          <span
+                            key={i}
+                            className={cn(
+                              'h-2 w-3.5 rounded-full transition-colors',
+                              done ? 'bg-sage-500' : 'bg-border-subtle'
+                            )}
+                          />
+                        ))}
+                      </div>
+                      <span className="font-mono text-[10px] text-ink-400">
+                        {monthlyCount}/{daysInThisMonth}mo
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Direct Link to the 30/31-Circle Monthly Tracker */}
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={openMonthlyRootsTracker}
+              className="w-full text-xs"
+            >
+              <CircleDot className="h-3.5 w-3.5 text-sage-600" /> Open {daysInThisMonth}-Day Roots Circle Tracker
+            </Button>
+          </OrganicCard>
+        </div>
+      </div>
+
+      {/* DOWNLOAD TASKS & PURPOSE ANALYSIS MODAL (WEEK OR MONTH) */}
+      <Dialog open={analysisModalOpen} onOpenChange={setAnalysisModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto">
+          <DialogHeader>
+            <div className="flex items-center gap-2 mb-1">
+              <PebbleBadge tone="sage">
+                <Download className="h-3 w-3" /> Tasks & Purpose Archive
+              </PebbleBadge>
+            </div>
+            <DialogTitle>Download Tasks Analysis Report</DialogTitle>
+            <DialogDescription>
+              Includes every task, its purpose, whether it was completed or not, and the reflection reason you gave.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* Period Type Selector: Particular Week · Particular Month · All */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-organic-md border border-border-subtle bg-canvas-subtle/50 p-3.5">
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: 'week', label: 'Particular Week' },
+                    { id: 'month', label: 'Particular Month' },
+                    { id: 'all', label: 'All Tasks' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setAnalysisRangeType(opt.id)}
+                    className={cn(
+                      'rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer bloom-focus',
+                      analysisRangeType === opt.id
+                        ? 'bg-sage-500 text-white shadow-bloom-xs'
+                        : 'bg-canvas-card text-ink-600 hover:text-ink-900'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {analysisRangeType === 'week' ? (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-ink-500">Week starting:</span>
+                  <input
+                    type="date"
+                    value={selectedWeekStart}
+                    onChange={(e) => setSelectedWeekStart(e.target.value)}
+                    className="h-9 rounded-organic-sm border border-border-subtle bg-canvas-card px-2.5 font-mono text-xs text-ink-900"
+                  />
+                </div>
+              ) : analysisRangeType === 'month' ? (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-ink-500">Month:</span>
+                  <input
+                    type="month"
+                    value={selectedMonthStr}
+                    onChange={(e) => setSelectedMonthStr(e.target.value)}
+                    className="h-9 rounded-organic-sm border border-border-subtle bg-canvas-card px-2.5 font-mono text-xs text-ink-900"
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            {/* Summary Metrics */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="rounded-organic-md border border-border-subtle bg-canvas-subtle/40 p-3 text-center">
+                <p className="text-[11px] text-ink-500">Tasks in Period</p>
+                <p className="mt-0.5 font-serif text-2xl font-semibold text-ink-900">
+                  {analysisTasks.length}
+                </p>
+              </div>
+              <div className="rounded-organic-md border border-sage-200 bg-sage-50/70 p-3 text-center">
+                <p className="text-[11px] text-sage-700 dark:text-sage-600">Completed</p>
+                <p className="mt-0.5 font-serif text-2xl font-semibold text-sage-700 dark:text-sage-600">
+                  {analysisTasks.filter((t) => t.completed).length}
+                </p>
+              </div>
+              <div className="rounded-organic-md border border-peach-200 bg-peach-50/65 p-3 text-center">
+                <p className="text-[11px] text-peach-600">Unfinished</p>
+                <p className="mt-0.5 font-serif text-2xl font-semibold text-peach-600">
+                  {analysisTasks.filter((t) => !t.completed).length}
+                </p>
+              </div>
+            </div>
+
+            {/* Live Preview Table */}
+            <div className="max-h-60 overflow-y-auto rounded-organic-md border border-border-subtle">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-canvas-subtle text-[11px] font-mono uppercase text-ink-500">
+                  <tr>
+                    <th className="px-3 py-2">Task & Purpose</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Reason Given</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle bg-canvas-card">
+                  {analysisTasks.length > 0 ? (
+                    analysisTasks.map((t) => (
+                      <tr key={t.id}>
+                        <td className="px-3 py-2.5">
+                          <p className="font-medium text-ink-900">{t.title}</p>
+                          {t.purpose ? (
+                            <p className="text-[11px] text-ink-500">Purpose: {t.purpose}</p>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          {t.completed ? (
+                            <span className="text-sage-600 font-semibold">Completed ✓</span>
+                          ) : (
+                            <span className="text-peach-600 font-medium">Unfinished</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-ink-500">
+                          {t.completed ? '—' : t.unfinishedReason || 'No reason logged'}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-6 text-center text-ink-400">
+                        No tasks recorded in {analysisPeriodLabel}.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Download Action Buttons */}
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="soft"
+                onClick={downloadTasksPrintableHtml}
+                disabled={analysisTasks.length === 0}
+              >
+                <FileText className="h-4 w-4 text-sage-600" /> Download HTML / Print Report
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={downloadTasksCsv}
+                disabled={analysisTasks.length === 0}
+              >
+                <FileSpreadsheet className="h-4 w-4" /> Download CSV (Excel)
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* End-of-Day Unfinished Task Reason & Reflection Modal */}
+      <Dialog
+        open={Boolean(reflectingTask)}
+        onOpenChange={(open) => {
+          if (!open) setReflectingTask(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <div className="flex items-center gap-2 mb-1">
+              <PebbleBadge tone="peach">
+                <MoonStar className="h-3 w-3" /> Gentle End-of-Day Check-In
+              </PebbleBadge>
+            </div>
+            <DialogTitle>Why did this stay unfinished today?</DialogTitle>
+            <DialogDescription>
+              No guilt—understanding your rhythm helps tomorrow feel lighter.
+            </DialogDescription>
+          </DialogHeader>
+
+          {reflectingTask ? (
+            <form onSubmit={handleSaveReflection} className="space-y-4">
+              <div className="rounded-organic-md border border-border-subtle bg-canvas-subtle/50 p-3">
+                <p className="text-sm font-semibold text-ink-900">{reflectingTask.title}</p>
+                {reflectingTask.purpose ? (
+                  <p className="mt-0.5 text-xs text-ink-500">Purpose: {reflectingTask.purpose}</p>
+                ) : null}
+              </div>
+
+              {/* Predefined Reasons */}
+              <div className="space-y-2">
+                <span className="block text-xs font-medium text-ink-700">
+                  Choose a reason (optional)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {PREDEFINED_UNFINISHED_REASONS.map((preset) => {
+                    const active = selectedPresetReason === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          setSelectedPresetReason((curr) => (curr === preset ? '' : preset))
+                        }
+                        className={cn(
+                          'rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer bloom-focus',
+                          active
+                            ? 'border-sage-500 bg-sage-500 text-white shadow-bloom-xs'
+                            : 'border-border-subtle bg-canvas-subtle/70 text-ink-700 hover:border-sage-300'
+                        )}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Custom Own Reason Space */}
+              <div>
+                <label
+                  htmlFor="custom-unfinished-reason"
+                  className="block text-xs font-medium text-ink-700 mb-1.5"
+                >
+                  Write your own reason or reflection
+                </label>
+                <Textarea
+                  id="custom-unfinished-reason"
+                  value={customReasonText}
+                  onChange={(e) => setCustomReasonText(e.target.value)}
+                  placeholder="Share in your own words what happened or how your energy felt..."
+                  className="min-h-[84px]"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                {reflectingTask.unfinishedReason ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setTaskUnfinishedReason(reflectingTask.id, '');
+                      setReflectingTask(null);
+                    }}
+                  >
+                    Clear Note
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setReflectingTask(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">Save Gentle Reason</Button>
+                </div>
+              </div>
+            </form>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </motion.div>
+  );
+};

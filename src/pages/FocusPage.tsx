@@ -1,0 +1,464 @@
+import * as React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  CheckCircle2,
+  CloudRain,
+  Flame,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Trees,
+  Volume2,
+  Waves,
+} from 'lucide-react';
+import { useBloomStore } from '@/store/useBloomStore';
+import { soundscape, type AmbientPreset } from '@/lib/soundscape';
+import { cn } from '@/lib/utils';
+import { pageTransitionVariants, SPRING_GENTLE } from '@/lib/motion';
+import { OrganicCard } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { ProgressRing } from '@/components/ui/ProgressRing';
+import { PebbleBadge, Slider } from '@/components/ui/Inputs';
+
+const AMBIENT_PRESETS: {
+  id: AmbientPreset;
+  label: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'rain', label: 'Conservatory Rain', desc: 'Soft droplets on warm glass', icon: CloudRain },
+  { id: 'forest', label: 'Cedar Wind', desc: 'Gentle breeze through canopy', icon: Trees },
+  { id: 'hearth', label: 'Evening Hearth', desc: 'Warm low fireplace hush', icon: Flame },
+  { id: 'drone', label: 'Harmonic Stillness', desc: 'Restorative Cadd9 warm pad', icon: Waves },
+];
+
+const DURATION_PRESETS = [
+  { label: '15m Flow', minutes: 15 },
+  { label: '25m Craft', minutes: 25 },
+  { label: '45m Deep', minutes: 45 },
+  { label: '1m Bloom Preview', minutes: 1 },
+];
+
+export const FocusPage: React.FC = () => {
+  const tasks = useBloomStore((s) => s.tasks);
+  const focusTaskId = useBloomStore((s) => s.focusTaskId);
+  const setFocusTask = useBloomStore((s) => s.setFocusTask);
+  const toggleTask = useBloomStore((s) => s.toggleTask);
+  const completeFocusSession = useBloomStore((s) => s.completeFocusSession);
+  const focusSessionsCompleted = useBloomStore((s) => s.focusSessionsCompleted);
+  const soundEnabled = useBloomStore((s) => s.soundEnabled);
+  const theme = useBloomStore((s) => s.theme);
+
+  const [selectedMinutes, setSelectedMinutes] = React.useState(25);
+  const [secondsLeft, setSecondsLeft] = React.useState(25 * 60);
+  const [isRunning, setIsRunning] = React.useState(false);
+  const [immersiveStage, setImmersiveStage] = React.useState(false);
+  const [ambientPreset, setAmbientPreset] = React.useState<AmbientPreset>('rain');
+  const [ambientVolume, setAmbientVolume] = React.useState(45);
+  const [justCompleted, setJustCompleted] = React.useState(false);
+
+  const activeTask =
+    tasks.find((t) => t.id === focusTaskId) ?? tasks.find((t) => !t.completed) ?? null;
+
+  // Countdown tick
+  React.useEffect(() => {
+    if (!isRunning) return;
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          setIsRunning(false);
+          setImmersiveStage(false);
+          soundscape.stopAmbient();
+          setJustCompleted(true);
+          completeFocusSession(selectedMinutes);
+          return selectedMinutes * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [isRunning, selectedMinutes, completeFocusSession]);
+
+  // Cleanup soundscape on unmount
+  React.useEffect(() => {
+    return () => {
+      soundscape.stopAmbient();
+    };
+  }, []);
+
+  const handleToggleRun = () => {
+    setJustCompleted(false);
+    if (!isRunning) {
+      setIsRunning(true);
+      setImmersiveStage(true);
+      if (soundEnabled) {
+        soundscape.startAmbient(ambientPreset, ambientVolume / 100);
+      }
+    } else {
+      setIsRunning(false);
+      soundscape.stopAmbient();
+    }
+  };
+
+  const handleReset = () => {
+    setIsRunning(false);
+    setImmersiveStage(false);
+    setJustCompleted(false);
+    soundscape.stopAmbient();
+    setSecondsLeft(selectedMinutes * 60);
+  };
+
+  const handlePresetDuration = (mins: number) => {
+    setIsRunning(false);
+    soundscape.stopAmbient();
+    setSelectedMinutes(mins);
+    setSecondsLeft(mins * 60);
+    setJustCompleted(false);
+  };
+
+  const handleSelectAmbient = (preset: AmbientPreset) => {
+    setAmbientPreset(preset);
+    if (isRunning && soundEnabled) {
+      soundscape.startAmbient(preset, ambientVolume / 100);
+    }
+  };
+
+  const totalSeconds = selectedMinutes * 60;
+  const elapsedPercent = ((totalSeconds - secondsLeft) / totalSeconds) * 100;
+  const displayMinutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const displaySeconds = String(secondsLeft % 60).padStart(2, '0');
+
+  return (
+    <motion.div
+      variants={pageTransitionVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      className="relative"
+    >
+      {/* Full-Screen Softened Sanctuary Overlay when Focus is Active */}
+      <AnimatePresence>
+        {immersiveStage ? (
+          <motion.div
+            key="focus-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7 }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-canvas/95 backdrop-blur-xl px-4"
+          >
+            {/* Breathing Organic Background Aura */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute h-[460px] w-[460px] rounded-full bg-gradient-to-tr from-sage-300/30 via-amber-100/25 to-sky-200/30 blur-3xl animate-breathe-slow"
+            />
+
+            <div className="relative z-10 flex max-w-xl w-full flex-col items-center text-center space-y-7">
+              <PebbleBadge tone="sage" className="px-4 py-1.5">
+                <Sparkles className="h-3.5 w-3.5" /> Quiet Immersion · Notifications Silenced
+              </PebbleBadge>
+
+              {activeTask ? (
+                <div className="space-y-1">
+                  <p className="text-xs font-mono uppercase tracking-widest text-ink-400">
+                    Tending to
+                  </p>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-medium text-ink-900">
+                    {activeTask.title}
+                  </h2>
+                </div>
+              ) : null}
+
+              {/* Centerpiece Breathing Timer */}
+              <ProgressRing
+                value={elapsedPercent}
+                size={296}
+                strokeWidth={12}
+                tone="sage"
+                showAura
+                ariaLabel="Focus timer progress"
+              >
+                <span className="font-mono text-5xl sm:text-6xl font-medium tracking-tight text-ink-900">
+                  {displayMinutes}:{displaySeconds}
+                </span>
+                <span className="mt-2 text-xs text-ink-500">
+                  {AMBIENT_PRESETS.find((p) => p.id === ambientPreset)?.label}
+                </span>
+              </ProgressRing>
+
+              {/* Minimal Calm Controls */}
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Button variant="primary" size="lg" onClick={handleToggleRun}>
+                  {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                  {isRunning ? 'Pause Breath' : 'Resume'}
+                </Button>
+                <Button
+                  variant="soft"
+                  size="lg"
+                  onClick={() => {
+                    setIsRunning(false);
+                    setImmersiveStage(false);
+                    soundscape.stopAmbient();
+                    setJustCompleted(true);
+                    completeFocusSession(selectedMinutes);
+                  }}
+                >
+                  <CheckCircle2 className="h-4 w-4 text-sage-600" /> Complete Early
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setImmersiveStage(false)}
+                  aria-label="Exit full screen stage while keeping timer"
+                >
+                  <Minimize2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Standard Focus Preparation Sanctuary */}
+      <div className="mx-auto max-w-4xl space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-mono uppercase tracking-wider text-sage-600">
+              Single-Tasking Sanctuary
+            </p>
+            <h1 className="mt-1 font-serif text-3xl font-medium text-ink-900">
+              Unhurried Deep Focus
+            </h1>
+          </div>
+          <PebbleBadge tone="amber">
+            {focusSessionsCompleted} sessions bloomed today
+          </PebbleBadge>
+        </div>
+
+        {/* Satisfying Session Completion Banner */}
+        <AnimatePresence>
+          {justCompleted ? (
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={SPRING_GENTLE}
+              className="rounded-organic-lg border border-sage-300 bg-gradient-to-r from-sage-50 via-canvas-card to-amber-50 p-5 shadow-bloom-md"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <p className="font-serif text-xl font-medium text-ink-900">
+                    Session Complete — Beautifully Tended
+                  </p>
+                  <p className="text-sm text-ink-500">
+                    Take a slow breath, stretch your shoulders, and sip some water before moving on.
+                  </p>
+                </div>
+                {activeTask && !activeTask.completed ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => toggleTask(activeTask.id)}
+                  >
+                    <CheckCircle2 className="h-4 w-4" /> Mark “{activeTask.title.slice(0, 22)}…” Done
+                  </Button>
+                ) : null}
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          {/* Center Timer Stage Card */}
+          <OrganicCard elevated className="lg:col-span-7 flex flex-col items-center text-center py-8">
+            {/* Duration Selector Pills */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5 mb-6">
+              {DURATION_PRESETS.map((preset) => (
+                <button
+                  key={preset.minutes}
+                  type="button"
+                  onClick={() => handlePresetDuration(preset.minutes)}
+                  className={cn(
+                    'rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer bloom-focus',
+                    selectedMinutes === preset.minutes
+                      ? 'bg-sage-500 text-white shadow-bloom-xs'
+                      : 'bg-canvas-subtle text-ink-500 hover:text-ink-900'
+                  )}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            <ProgressRing
+              value={elapsedPercent}
+              size={256}
+              strokeWidth={13}
+              tone="sage"
+              showAura={isRunning}
+              ariaLabel="Focus session timer"
+            >
+              <span className="text-[11px] font-mono uppercase tracking-widest text-ink-400">
+                {isRunning ? 'Immersed' : 'Ready'}
+              </span>
+              <span className="mt-1 font-mono text-5xl font-semibold text-ink-900">
+                {displayMinutes}:{displaySeconds}
+              </span>
+              <span className="mt-1.5 text-xs text-ink-500">
+                {isRunning ? 'Breathing steadily' : 'One gentle thing at a time'}
+              </span>
+            </ProgressRing>
+
+            <div className="mt-7 flex items-center gap-3">
+              <Button variant="primary" size="lg" onClick={handleToggleRun}>
+                {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                {isRunning ? 'Pause Focus' : 'Begin Focus Sanctuary'}
+              </Button>
+              <Button variant="soft" size="icon" onClick={handleReset} aria-label="Reset timer">
+                <RotateCcw className="h-4 w-4" />
+              </Button>
+              {isRunning ? (
+                <Button
+                  variant="soft"
+                  size="icon"
+                  onClick={() => setImmersiveStage(true)}
+                  aria-label="Expand immersive view"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                </Button>
+              ) : null}
+            </div>
+          </OrganicCard>
+
+          {/* Right Column: Task Anchor + Generative Ambient Soundscape */}
+          <div className="lg:col-span-5 space-y-5">
+            {/* Intention Anchor */}
+            <OrganicCard className="space-y-3">
+              {theme === 'avocado' ? (
+                <div className="flex items-center gap-3 rounded-organic-md bg-sage-50/80 p-2.5 border border-sage-200/70">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl ring-2 ring-white shadow-sm">
+                    <img
+                      src="/themes/avocado/avo-zen.jpg"
+                      alt="Peaceful Zen Avocado"
+                      className="h-full w-full object-cover scale-110"
+                    />
+                  </div>
+                  <div>
+                    <p className="font-serif text-sm font-medium text-ink-900">
+                      Avocado Zen Stillness
+                    </p>
+                    <p className="text-[11px] text-ink-500 leading-snug">
+                      Soften your gaze, breathe slowly, and tend to one seed at a time.
+                    </p>
+                  </div>
+                </div>
+              ) : theme === 'capybara' ? (
+                <div className="flex items-center gap-3 rounded-organic-md bg-sage-50/80 p-2.5 border border-sage-200/70">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl ring-2 ring-white shadow-sm">
+                    <img
+                      src="/themes/capybara/capy-stack-tangerine.jpg"
+                      alt="Stacked Yuzu Capybaras"
+                      className="h-full w-full object-cover scale-110"
+                    />
+                  </div>
+                  <div>
+                    <p className="font-serif text-sm font-medium text-ink-900">
+                      Capybara Yuzu Calm
+                    </p>
+                    <p className="text-[11px] text-ink-500 leading-snug">
+                      Unbothered and steady—balance one intention on your head at a time.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+              <h2 className="font-serif text-lg font-medium text-ink-900">Intention in Focus</h2>
+              <select
+                value={activeTask?.id ?? ''}
+                onChange={(e) => setFocusTask(e.target.value || null)}
+                aria-label="Choose task to focus on"
+                className="h-11 w-full rounded-organic-md border border-border-subtle bg-canvas-subtle/70 px-3.5 text-sm text-ink-900 focus:border-sage-500 focus:outline-none cursor-pointer"
+              >
+                {tasks
+                  .filter((t) => !t.completed)
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title} ({t.durationMin}m)
+                    </option>
+                  ))}
+              </select>
+              <p className="text-xs text-ink-500 leading-relaxed">
+                When Focus starts, surrounding distractions fade and your chosen ambient soundscape begins gently.
+              </p>
+            </OrganicCard>
+
+            {/* Ambient Soundscapes */}
+            <OrganicCard className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="font-serif text-lg font-medium text-ink-900">
+                    Ambient Soundscape
+                  </h2>
+                  <p className="text-xs text-ink-500">Live procedural Web Audio synthesis</p>
+                </div>
+                <Volume2 className="h-4 w-4 text-sage-500" />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {AMBIENT_PRESETS.map((preset) => {
+                  const Icon = preset.icon;
+                  const active = ambientPreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleSelectAmbient(preset.id)}
+                      aria-pressed={active}
+                      className={cn(
+                        'flex flex-col items-start rounded-organic-md border p-3 text-left transition-all cursor-pointer bloom-focus',
+                        active
+                          ? 'border-sage-500 bg-sage-50/85 shadow-bloom-xs'
+                          : 'border-border-subtle bg-canvas-card hover:border-sage-200'
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          'h-4 w-4 mb-1.5',
+                          active ? 'text-sage-600' : 'text-ink-400'
+                        )}
+                      />
+                      <span className="text-xs font-semibold text-ink-900">{preset.label}</span>
+                      <span className="text-[11px] text-ink-500 leading-snug">{preset.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-xs text-ink-500">
+                  <span>Soundscape Warmth</span>
+                  <span className="font-mono">{ambientVolume}%</span>
+                </div>
+                <Slider
+                  value={[ambientVolume]}
+                  min={5}
+                  max={100}
+                  step={5}
+                  aria-label="Ambient volume"
+                  onValueChange={([val]) => {
+                    setAmbientVolume(val);
+                    soundscape.setVolume(val / 100);
+                  }}
+                />
+              </div>
+            </OrganicCard>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+};
