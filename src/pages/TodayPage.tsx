@@ -25,6 +25,7 @@ import {
   Flame,
   Footprints,
   Heart,
+  MoreHorizontal,
   MoonStar,
   Palette,
   Plus,
@@ -107,6 +108,7 @@ const TaskRow: React.FC<{
     const [rippleKey, setRippleKey] = React.useState<number | null>(null);
     const [ripplePosition, setRipplePosition] = React.useState({ x: 0, y: 0 });
     const [editingAlarm, setEditingAlarm] = React.useState(false);
+    const [moreActionsOpen, setMoreActionsOpen] = React.useState(false);
     const rowRef = React.useRef<HTMLDivElement>(null);
     const meta = CATEGORY_META[task.category];
     const dueDate = task.dueDate ? parseISO(task.dueDate) : null;
@@ -318,10 +320,21 @@ const TaskRow: React.FC<{
             {task.essential && !task.completed ? (
               <span className="text-[11px] font-medium text-peach-500">· Essential</span>
             ) : null}
-            {reminderControl}
+            <button
+              type="button"
+              onClick={() => setMoreActionsOpen((open) => !open)}
+              aria-label={`More actions for ${task.title}`}
+              aria-expanded={moreActionsOpen}
+              aria-controls={`task-actions-${task.id}`}
+              title="More task actions"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-500 hover:bg-canvas-subtle bloom-focus sm:hidden"
+            >
+              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5 sm:col-start-3 sm:row-start-1 sm:gap-1">
+          <div className="hidden shrink-0 items-center gap-1 sm:col-start-3 sm:row-start-1 sm:flex">
+            {reminderControl}
             {!task.completed ? (
               <button
                 type="button"
@@ -344,6 +357,35 @@ const TaskRow: React.FC<{
             </button>
           </div>
         </div>
+
+        {moreActionsOpen ? (
+          <div
+            id={`task-actions-${task.id}`}
+            className="col-span-2 flex items-center justify-end gap-1 border-t border-border-subtle pt-2 sm:hidden"
+          >
+            {reminderControl}
+            {!task.completed ? (
+              <button
+                type="button"
+                onClick={() => onFocus(task.id)}
+                title="Focus on this task"
+                aria-label={`Start Focus Mode for ${task.title}`}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-500 hover:bg-sage-100 hover:text-sage-600 bloom-focus"
+              >
+                <Timer className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => onDelete(task.id)}
+              title="Release task"
+              aria-label={`Remove ${task.title}`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-500 hover:bg-peach-50 hover:text-peach-600 bloom-focus"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
       </div>
     </motion.div>
   );

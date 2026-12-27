@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -62,6 +63,8 @@ export const FocusPage: React.FC = () => {
   const [isRunning, setIsRunning] = React.useState(false);
   const [immersiveStage, setImmersiveStage] = React.useState(false);
   const [focusSettingsOpen, setFocusSettingsOpen] = React.useState(false);
+  const [compactStage, setCompactStage] = React.useState(false);
+  const [stageRingSize, setStageRingSize] = React.useState(296);
   const [phase, setPhase] = React.useState<'focus' | 'break'>('focus');
   const [breakEnabled, setBreakEnabled] = React.useState(false);
   const [breakAfterMinutes, setBreakAfterMinutes] = React.useState(20);
@@ -131,6 +134,28 @@ export const FocusPage: React.FC = () => {
   React.useEffect(() => {
     if (!immersiveStage) setFocusSettingsOpen(false);
   }, [immersiveStage]);
+
+  React.useEffect(() => {
+    if (!immersiveStage) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [immersiveStage]);
+
+  React.useEffect(() => {
+    const updateStageSize = () => {
+      const compact = window.innerWidth < 640 || window.innerHeight < 700;
+      setCompactStage(compact);
+      setStageRingSize(
+        compact ? Math.max(136, Math.min(224, Math.round(window.innerHeight * 0.26))) : 296
+      );
+    };
+    updateStageSize();
+    window.addEventListener('resize', updateStageSize);
+    return () => window.removeEventListener('resize', updateStageSize);
+  }, []);
 
   React.useEffect(() => {
     if (!isRunning && phase === 'focus' && !breakUsed) {
@@ -258,16 +283,16 @@ export const FocusPage: React.FC = () => {
       exit="exit"
       className="relative"
     >
-      {/* Full-Screen Softened Sanctuary Overlay when Focus is Active */}
-      <AnimatePresence>
-        {immersiveStage ? (
-          <motion.div
+      {createPortal(
+        <AnimatePresence>
+          {immersiveStage ? (
+            <motion.div
             key="focus-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.7 }}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-canvas/95 backdrop-blur-xl px-4"
+            className="fixed inset-0 z-[100] flex h-[100dvh] flex-col items-center justify-center overflow-hidden bg-canvas/95 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl"
           >
             {/* Breathing Organic Background Aura */}
             <div
@@ -366,8 +391,16 @@ export const FocusPage: React.FC = () => {
               ) : null}
             </AnimatePresence>
 
-            <div className="relative z-10 flex max-w-xl w-full flex-col items-center text-center space-y-7">
-              <PebbleBadge tone="sage" className="px-4 py-1.5">
+            <div
+              className={cn(
+                'relative z-10 flex min-h-0 w-full max-w-xl flex-col items-center justify-center text-center',
+                compactStage ? 'gap-2' : 'gap-7'
+              )}
+            >
+              <PebbleBadge
+                tone="sage"
+                className="px-3 py-1 text-[11px] sm:px-4 sm:py-1.5 sm:text-xs"
+              >
                 {phase === 'break' ? (
                   <>
                     <Coffee className="h-3.5 w-3.5" /> Restorative Break
@@ -381,10 +414,15 @@ export const FocusPage: React.FC = () => {
 
               {activeTask ? (
                 <div className="space-y-1">
-                  <p className="text-xs font-mono uppercase tracking-widest text-ink-400">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-ink-400 sm:text-xs">
                     {phase === 'break' ? 'Taking a moment away from' : 'Tending to'}
                   </p>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-medium text-ink-900">
+                  <h2
+                    className={cn(
+                      'line-clamp-2 font-serif font-medium text-ink-900',
+                      compactStage ? 'text-xl' : 'text-2xl sm:text-3xl'
+                    )}
+                  >
                     {activeTask.title}
                   </h2>
                 </div>
@@ -393,16 +431,21 @@ export const FocusPage: React.FC = () => {
               {/* Centerpiece Breathing Timer */}
               <ProgressRing
                 value={elapsedPercent}
-                size={296}
-                strokeWidth={12}
+                size={stageRingSize}
+                strokeWidth={compactStage ? 9 : 12}
                 tone="sage"
                 showAura
                 ariaLabel="Focus timer progress"
               >
-                <span className="font-mono text-5xl font-medium tracking-tight text-ink-900 sm:text-6xl">
+                <span
+                  className={cn(
+                    'font-mono font-medium tracking-tight text-ink-900',
+                    compactStage ? 'text-4xl' : 'text-5xl sm:text-6xl'
+                  )}
+                >
                   {displayMinutes}:{displaySeconds}
                 </span>
-                <span className="mt-2 text-xs text-ink-500">
+                <span className="mt-1 px-2 text-[10px] leading-tight text-ink-500 sm:mt-2 sm:text-xs">
                   {phase === 'break'
                     ? 'Let your mind rest before the next stretch'
                     : AMBIENT_PRESETS.find((p) => p.id === ambientPreset)?.label}
@@ -410,15 +453,30 @@ export const FocusPage: React.FC = () => {
               </ProgressRing>
 
               {/* Minimal Calm Controls */}
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button variant="primary" size="lg" onClick={handleToggleRun}>
+              <div
+                className={cn(
+                  'flex flex-wrap items-center justify-center',
+                  compactStage ? 'gap-2' : 'gap-3'
+                )}
+              >
+                <Button
+                  variant="primary"
+                  size={compactStage ? 'sm' : 'lg'}
+                  onClick={handleToggleRun}
+                  className={compactStage ? 'min-h-11 px-3 text-xs' : undefined}
+                >
                   {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                  {isRunning ? (phase === 'break' ? 'Pause Break' : 'Pause Focus') : 'Resume'}
+                  {isRunning
+                    ? phase === 'break'
+                      ? compactStage ? 'Pause break' : 'Pause Break'
+                      : compactStage ? 'Pause' : 'Pause Focus'
+                    : 'Resume'}
                 </Button>
                 {phase === 'break' ? (
                   <Button
                     variant="soft"
-                    size="lg"
+                    size={compactStage ? 'sm' : 'lg'}
+                    className={compactStage ? 'min-h-11 px-3 text-xs' : undefined}
                     onClick={() => {
                       setPhase('focus');
                       setSecondsLeft((selectedMinutes - breakAfterMinutes) * 60);
@@ -427,12 +485,14 @@ export const FocusPage: React.FC = () => {
                       }
                     }}
                   >
-                    <Play className="h-4 w-4 text-sage-600" /> Skip Break
+                    <Play className="h-4 w-4 text-sage-600" />{' '}
+                    {compactStage ? 'Skip break' : 'Skip Break'}
                   </Button>
                 ) : (
                   <Button
                     variant="soft"
-                    size="lg"
+                    size={compactStage ? 'sm' : 'lg'}
+                    className={compactStage ? 'min-h-11 px-3 text-xs' : undefined}
                     onClick={() => {
                       setIsRunning(false);
                       setImmersiveStage(false);
@@ -445,12 +505,14 @@ export const FocusPage: React.FC = () => {
                       completeFocusSession(selectedMinutes);
                     }}
                   >
-                    <CheckCircle2 className="h-4 w-4 text-sage-600" /> Complete Early
+                    <CheckCircle2 className="h-4 w-4 text-sage-600" />{' '}
+                    {compactStage ? 'Finish' : 'Complete Early'}
                   </Button>
                 )}
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="min-h-11 min-w-11"
                   onClick={() => setImmersiveStage(false)}
                   aria-label="Exit full screen stage while keeping timer"
                 >
@@ -458,9 +520,11 @@ export const FocusPage: React.FC = () => {
                 </Button>
               </div>
             </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Standard Focus Preparation Sanctuary */}
       <div className="mx-auto max-w-4xl space-y-6">
