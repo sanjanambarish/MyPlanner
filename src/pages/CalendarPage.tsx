@@ -208,10 +208,13 @@ export const CalendarPage: React.FC = () => {
     pointerId: number;
     x: number;
     y: number;
-    isMonthDay: boolean;
+    suppressClick: boolean;
   } | null>(null);
   const swipedMonthDayRef = React.useRef(false);
   const swipeClickTimeoutRef = React.useRef<number | null>(null);
+  const wheelDeltaRef = React.useRef(0);
+  const wheelLockedRef = React.useRef(false);
+  const wheelUnlockTimeoutRef = React.useRef<number | null>(null);
   const navigationDirectionRef = React.useRef<1 | -1>(1);
   const calendarMotion = useAnimationControls();
   const prefersReducedMotion = useReducedMotion();
@@ -239,6 +242,9 @@ export const CalendarPage: React.FC = () => {
     () => () => {
       if (swipeClickTimeoutRef.current !== null) {
         window.clearTimeout(swipeClickTimeoutRef.current);
+      }
+      if (wheelUnlockTimeoutRef.current !== null) {
+        window.clearTimeout(wheelUnlockTimeoutRef.current);
       }
     },
     []
@@ -381,7 +387,7 @@ export const CalendarPage: React.FC = () => {
   };
 
   const handleCalendarPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!event.isPrimary || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     if (swipeClickTimeoutRef.current !== null) {
       window.clearTimeout(swipeClickTimeoutRef.current);
       swipeClickTimeoutRef.current = null;
@@ -390,10 +396,11 @@ export const CalendarPage: React.FC = () => {
 
     const target = event.target instanceof Element ? event.target : null;
     const monthDay = target?.closest('[data-calendar-day]');
-    if (
-      !monthDay &&
-      target?.closest('button, a, input, select, textarea, [role="button"], [contenteditable="true"]')
-    ) {
+    const swipeControl = target?.closest('[data-calendar-swipe]');
+    const interactive = target?.closest(
+      'button, a, input, select, textarea, [role="button"], [contenteditable="true"]'
+    );
+    if (interactive && !monthDay && !swipeControl) {
       pointerStartRef.current = null;
       return;
     }
@@ -402,7 +409,7 @@ export const CalendarPage: React.FC = () => {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      isMonthDay: Boolean(monthDay),
+      suppressClick: Boolean(monthDay || swipeControl),
     };
   };
 
@@ -413,9 +420,9 @@ export const CalendarPage: React.FC = () => {
 
     const deltaX = event.clientX - start.x;
     const deltaY = event.clientY - start.y;
-    if (Math.abs(deltaX) < 64 || Math.abs(deltaX) < Math.abs(deltaY) * 1.35) return;
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.35) return;
 
-    if (start.isMonthDay) {
+    if (start.suppressClick) {
       swipedMonthDayRef.current = true;
       swipeClickTimeoutRef.current = window.setTimeout(() => {
         swipedMonthDayRef.current = false;
@@ -423,6 +430,25 @@ export const CalendarPage: React.FC = () => {
       }, 500);
     }
     shiftSelectedPeriod(deltaX < 0 ? 1 : -1);
+  };
+
+  const handleCalendarWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    if (wheelLockedRef.current) return;
+    const horizontalDelta = event.deltaX || (event.shiftKey ? event.deltaY : 0);
+    if (!horizontalDelta) return;
+    if (!event.shiftKey && Math.abs(horizontalDelta) < Math.abs(event.deltaY) * 1.2) return;
+
+    event.preventDefault();
+    wheelDeltaRef.current += horizontalDelta;
+    if (Math.abs(wheelDeltaRef.current) < 72) return;
+
+    shiftSelectedPeriod(wheelDeltaRef.current > 0 ? 1 : -1);
+    wheelDeltaRef.current = 0;
+    wheelLockedRef.current = true;
+    wheelUnlockTimeoutRef.current = window.setTimeout(() => {
+      wheelLockedRef.current = false;
+      wheelUnlockTimeoutRef.current = null;
+    }, 420);
   };
 
   const handleCalendarClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -564,6 +590,7 @@ export const CalendarPage: React.FC = () => {
           onPointerCancel={() => {
             pointerStartRef.current = null;
           }}
+          onWheel={handleCalendarWheel}
           onClickCapture={handleCalendarClickCapture}
           style={{ touchAction: 'pan-y pinch-zoom' }}
         >
@@ -692,6 +719,7 @@ export const CalendarPage: React.FC = () => {
                           type="button"
                           onClick={() => setCalendarOffset(offset)}
                           aria-label={format(colDate, 'EEEE, MMMM d')}
+                          data-calendar-swipe
                           className={cn(
                             'flex min-w-0 flex-col items-center justify-center border-l border-border-subtle/70 py-2 transition-colors cursor-pointer bloom-focus sm:py-3',
                             isSelectedCol ? 'bg-sage-50/70' : 'hover:bg-canvas-subtle/80'
@@ -798,7 +826,7 @@ export const CalendarPage: React.FC = () => {
                   </DndContext>
                 </OrganicCard>
                 <p className="mt-2 text-xs text-ink-400">
-                  Focus the calendar and use the left/right arrow keys, or swipe horizontally to change periods. Drag any block to reschedule, or double-click a time slot to plant a block.
+                  Swipe or drag horizontally, scroll sideways with a trackpad, or focus the calendar and use the left/right arrow keys to change periods. Drag any block to reschedule, or double-click a time slot to plant a block.
                 </p>
               </motion.div>
             )}
