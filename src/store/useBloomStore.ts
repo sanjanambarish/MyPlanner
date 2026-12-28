@@ -14,7 +14,8 @@ export type BloomRoute =
   | 'goals'
   | 'money'
   | 'vision'
-  | 'library';
+  | 'library'
+  | 'profile';
 
 export type MoneyEntryType = 'expense' | 'income' | 'savings' | 'investment';
 export type MoneyCategory =
@@ -108,6 +109,7 @@ export interface BloomHabit {
   completedToday: boolean;
   weekHistory: boolean[]; // 7 days, forgiving visualization
   monthlyCompletedDays: number[]; // 1..31 day numbers completed this month
+  monthKey?: string; // YYYY-MM for the monthly day-number collection
   linkedGoalId?: string;
   cue: string;
 }
@@ -323,6 +325,9 @@ interface BloomState {
   setRoute: (route: BloomRoute) => void;
   setGoalsSubTab: (tab: 'goals' | 'roots') => void;
   setUserName: (name: string) => void;
+  updateTask: (id: string, patch: Partial<Omit<BloomTask, 'id' | 'completed' | 'xp'>>) => void;
+  updateHabit: (id: string, patch: Partial<Omit<BloomHabit, 'id' | 'completedToday' | 'weekHistory' | 'monthlyCompletedDays'>>) => void;
+  updateRoutine: (id: string, patch: Partial<Omit<RoutineStep, 'id' | 'completed'>>) => void;
   resetAccountData: () => void;
   setTheme: (theme: ThemeId) => void;
   toggleTheme: () => void;
@@ -384,6 +389,7 @@ interface BloomState {
 
   // Calendar
   moveEvent: (id: string, dayOffset: number, startHour: number) => void;
+  updateEvent: (id: string, patch: Partial<Omit<CalendarEventItem, 'id'>>) => void;
   addEvent: (event: Omit<CalendarEventItem, 'id'>) => void;
   deleteEvent: (id: string) => void;
 
@@ -401,6 +407,7 @@ interface BloomState {
   deleteSupplement: (id: string) => void;
   addExercise: (ex: Omit<ExerciseItem, 'id' | 'completed'>) => void;
   toggleExercise: (id: string, origin?: { x: number; y: number }) => void;
+  updateExercise: (id: string, patch: Partial<Omit<ExerciseItem, 'id' | 'completed'>>) => void;
   deleteExercise: (id: string) => void;
   updateMorningReminder: (patch: { enabled?: boolean; time?: string }) => void;
   setNotificationStatus: (granted: boolean, backgroundConnected: boolean) => void;
@@ -457,7 +464,16 @@ interface BloomState {
 
   // Goals
   toggleGoalMilestone: (goalId: string, milestoneId: string, origin?: { x: number; y: number }) => void;
-  addGoal: (goal: { title: string; why: string; category: CategoryTone; suggestedAction: string }) => void;
+  updateGoal: (id: string, patch: Partial<Omit<BloomGoal, 'id'>>) => void;
+  addGoalMilestone: (goalId: string, title: string) => void;
+  deleteGoalMilestone: (goalId: string, milestoneId: string) => void;
+  addGoal: (goal: {
+    title: string;
+    why: string;
+    category: CategoryTone;
+    suggestedAction: string;
+    milestones?: GoalMilestone[];
+  }) => void;
   sproutSuggestedActionToToday: (goalId: string) => void;
 
   // Vision Board
@@ -1262,6 +1278,20 @@ export const useBloomStore = create<BloomState>()(
       setRoute: (route) => set({ activeRoute: route }),
       setGoalsSubTab: (goalsSubTab) => set({ goalsSubTab }),
       setUserName: (userName) => set({ userName }),
+      updateTask: (id, patch) =>
+        set((s) => ({
+          tasks: s.tasks.map((task) => (task.id === id ? { ...task, ...patch } : task)),
+        })),
+      updateHabit: (id, patch) =>
+        set((s) => ({
+          habits: s.habits.map((habit) => (habit.id === id ? { ...habit, ...patch } : habit)),
+        })),
+      updateRoutine: (id, patch) =>
+        set((s) => ({
+          routines: s.routines.map((routine) =>
+            routine.id === id ? { ...routine, ...patch } : routine
+          ),
+        })),
       resetAccountData: () =>
         set((state) => ({
           ...state,
@@ -1691,13 +1721,15 @@ export const useBloomStore = create<BloomState>()(
         if (!habit) return;
         const completing = !habit.completedToday;
         const todayDayNum = new Date().getDate();
+        const monthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
 
         set((s) => ({
           habits: s.habits.map((h) => {
             if (h.id !== id) return h;
             const updatedWeek = [...h.weekHistory];
             updatedWeek[updatedWeek.length - 1] = completing;
-            const existingDays = h.monthlyCompletedDays ?? [];
+            const existingDays =
+              !h.monthKey || h.monthKey === monthKey ? h.monthlyCompletedDays ?? [] : [];
             const nextMonthDays = completing
               ? Array.from(new Set([...existingDays, todayDayNum])).sort((a, b) => a - b)
               : existingDays.filter((d) => d !== todayDayNum);
@@ -1706,6 +1738,7 @@ export const useBloomStore = create<BloomState>()(
               completedToday: completing,
               weekHistory: updatedWeek,
               monthlyCompletedDays: nextMonthDays,
+              monthKey,
             };
           }),
           // Automatically nourish linked Goal progress!
@@ -1732,16 +1765,23 @@ export const useBloomStore = create<BloomState>()(
         const state = get();
         const habit = state.habits.find((h) => h.id === id);
         if (!habit) return;
-        const existing = habit.monthlyCompletedDays ?? [];
-        const completing = !existing.includes(dayNum);
         const todayDayNum = new Date().getDate();
+        const now = new Date();
+        const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) {
+          return;
+        }
+        const existing =
+          !habit.monthKey || habit.monthKey === monthKey ? habit.monthlyCompletedDays ?? [] : [];
+        const completing = !existing.includes(dayNum);
 
         set((s) => ({
           habits: s.habits.map((h) => {
             if (h.id !== id) return h;
-            const currDays = h.monthlyCompletedDays ?? [];
+            const currDays =
+              !h.monthKey || h.monthKey === monthKey ? h.monthlyCompletedDays ?? [] : [];
             const nextDays = completing
-              ? [...currDays, dayNum].sort((a, b) => a - b)
+              ? Array.from(new Set([...currDays, dayNum])).sort((a, b) => a - b)
               : currDays.filter((d) => d !== dayNum);
             const isToday = dayNum === todayDayNum;
             const nextWeek = [...h.weekHistory];
@@ -1751,6 +1791,7 @@ export const useBloomStore = create<BloomState>()(
             return {
               ...h,
               monthlyCompletedDays: nextDays,
+              monthKey,
               completedToday: isToday ? completing : h.completedToday,
               weekHistory: nextWeek,
             };
@@ -1771,6 +1812,7 @@ export const useBloomStore = create<BloomState>()(
           completedToday: false,
           weekHistory: [false, false, false, false, false, false, false],
           monthlyCompletedDays: [],
+          monthKey: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
           cue: cue?.trim() || 'Daily gentle rhythm',
           linkedGoalId: linkedGoalId || undefined,
         };
@@ -1805,7 +1847,10 @@ export const useBloomStore = create<BloomState>()(
           tone: 'amber',
         });
       },
-
+      updateEvent: (id, patch) =>
+        set((s) => ({
+          events: s.events.map((ev) => (ev.id === id ? { ...ev, ...patch } : ev)),
+        })),
       addEvent: (event) => {
         const newEv: CalendarEventItem = {
           ...event,
@@ -1955,6 +2000,12 @@ export const useBloomStore = create<BloomState>()(
       deleteExercise: (id) =>
         set((s) => ({
           exercises: s.exercises.filter((e) => e.id !== id),
+        })),
+      updateExercise: (id, patch) =>
+        set((s) => ({
+          exercises: s.exercises.map((exercise) =>
+            exercise.id === id ? { ...exercise, ...patch } : exercise
+          ),
         })),
 
       updateMorningReminder: (patch) => {
@@ -2137,7 +2188,39 @@ export const useBloomStore = create<BloomState>()(
         }
       },
 
-      addGoal: ({ title, why, category, suggestedAction }) => {
+      updateGoal: (id, patch) =>
+        set((s) => ({
+          goals: s.goals.map((goal) => (goal.id === id ? { ...goal, ...patch } : goal)),
+        })),
+      addGoalMilestone: (goalId, title) => {
+        const cleanTitle = title.trim();
+        if (!cleanTitle) return;
+        set((s) => ({
+          goals: s.goals.map((goal) =>
+            goal.id === goalId
+              ? {
+                  ...goal,
+                  milestones: [
+                    ...goal.milestones,
+                    { id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title: cleanTitle, completed: false },
+                  ],
+                }
+              : goal
+          ),
+        }));
+      },
+      deleteGoalMilestone: (goalId, milestoneId) =>
+        set((s) => ({
+          goals: s.goals.map((goal) =>
+            goal.id === goalId
+              ? {
+                  ...goal,
+                  milestones: goal.milestones.filter((milestone) => milestone.id !== milestoneId),
+                }
+              : goal
+          ),
+        })),
+      addGoal: ({ title, why, category, suggestedAction, milestones }) => {
         const newGoal: BloomGoal = {
           id: `g-${Date.now()}`,
           title,
@@ -2147,11 +2230,13 @@ export const useBloomStore = create<BloomState>()(
           targetSeason: 'This Season',
           linkedHabitIds: [],
           suggestedAction: suggestedAction || 'Take one 15-minute gentle step today',
-          milestones: [
+          milestones: milestones?.length
+            ? milestones
+            : [
             { id: `m-${Date.now()}-1`, title: 'Plant initial seed & outline first step', completed: true },
             { id: `m-${Date.now()}-2`, title: 'Complete three calm practice sessions', completed: false },
             { id: `m-${Date.now()}-3`, title: 'Celebrate mid-season progress', completed: false },
-          ],
+              ],
         };
         set((s) => ({ goals: [newGoal, ...s.goals] }));
         get().pushToast({

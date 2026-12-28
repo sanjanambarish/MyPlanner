@@ -9,7 +9,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import {
   addDays,
   addMonths,
@@ -33,6 +33,7 @@ import {
   Clock,
   GripVertical,
   MapPin,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
@@ -195,12 +196,53 @@ export const CalendarPage: React.FC = () => {
   const events = useBloomStore((s) => s.events);
   const moveEvent = useBloomStore((s) => s.moveEvent);
   const addEvent = useBloomStore((s) => s.addEvent);
+  const updateEvent = useBloomStore((s) => s.updateEvent);
   const deleteEvent = useBloomStore((s) => s.deleteEvent);
 
   const [viewMode, setViewMode] = React.useState<CalendarViewMode>('week');
   const [selectedOffset, setSelectedOffset] = React.useState<number>(0);
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false);
+  const [editingEventId, setEditingEventId] = React.useState<string | null>(null);
   const gridScrollRef = React.useRef<HTMLDivElement>(null);
+  const pointerStartRef = React.useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    isMonthDay: boolean;
+  } | null>(null);
+  const swipedMonthDayRef = React.useRef(false);
+  const swipeClickTimeoutRef = React.useRef<number | null>(null);
+  const navigationDirectionRef = React.useRef<1 | -1>(1);
+  const calendarMotion = useAnimationControls();
+  const prefersReducedMotion = useReducedMotion();
+  const previousOffsetRef = React.useRef(selectedOffset);
+
+  const setCalendarOffset = (nextOffset: number) => {
+    navigationDirectionRef.current = nextOffset >= selectedOffset ? 1 : -1;
+    setSelectedOffset(nextOffset);
+  };
+
+  React.useEffect(() => {
+    if (previousOffsetRef.current === selectedOffset) return;
+    previousOffsetRef.current = selectedOffset;
+
+    calendarMotion.start({
+      x: prefersReducedMotion ? 0 : [navigationDirectionRef.current * 16, 0],
+      opacity: prefersReducedMotion ? 1 : [0.82, 1],
+      transition: prefersReducedMotion
+        ? { duration: 0 }
+        : { duration: 0.24, ease: 'easeOut' },
+    });
+  }, [calendarMotion, prefersReducedMotion, selectedOffset]);
+
+  React.useEffect(
+    () => () => {
+      if (swipeClickTimeoutRef.current !== null) {
+        window.clearTimeout(swipeClickTimeoutRef.current);
+      }
+    },
+    []
+  );
 
   // Smoothly scroll 24-hour grid to ~7:30 AM on initial open while keeping 12 AM - 11:30 PM accessible
   React.useEffect(() => {
@@ -242,7 +284,7 @@ export const CalendarPage: React.FC = () => {
       viewMode === 'month'
         ? addMonths(selectedDate, direction)
         : addDays(selectedDate, direction * (viewMode === 'week' ? 7 : 1));
-    setSelectedOffset(differenceInCalendarDays(nextDate, today));
+    setCalendarOffset(differenceInCalendarDays(nextDate, today));
   };
 
   const form = useForm<EventFormValues>({
@@ -258,7 +300,8 @@ export const CalendarPage: React.FC = () => {
   });
 
   const handleOpenCreate = (dayOffset = selectedOffset, startHour = 10) => {
-    setSelectedOffset(dayOffset);
+    setEditingEventId(null);
+    setCalendarOffset(dayOffset);
     form.reset({
       title: '',
       category: 'work',
@@ -271,7 +314,7 @@ export const CalendarPage: React.FC = () => {
   };
 
   const onSubmitCreate = (values: EventFormValues) => {
-    addEvent({
+    const eventDetails = {
       title: values.title,
       category: values.category,
       dayOffset: selectedOffset,
@@ -279,8 +322,28 @@ export const CalendarPage: React.FC = () => {
       durationHours: values.durationHours,
       location: values.location,
       notes: values.notes,
-    });
+    };
+    if (editingEventId) {
+      updateEvent(editingEventId, eventDetails);
+      setEditingEventId(null);
+    } else {
+      addEvent(eventDetails);
+    }
     setCreateDialogOpen(false);
+  };
+
+  const handleOpenEdit = (event: CalendarEventItem) => {
+    setEditingEventId(event.id);
+    setCalendarOffset(event.dayOffset);
+    form.reset({
+      title: event.title,
+      category: event.category,
+      startHour: event.startHour,
+      durationHours: event.durationHours,
+      location: event.location ?? '',
+      notes: event.notes ?? '',
+    });
+    setCreateDialogOpen(true);
   };
 
   const handleDragEnd = (e: DragEndEvent) => {
@@ -290,7 +353,7 @@ export const CalendarPage: React.FC = () => {
     const nextDayOffset = Number(dayStr);
     const nextStartHour = Number(hourStr);
     moveEvent(String(e.active.id), nextDayOffset, nextStartHour);
-    setSelectedOffset(nextDayOffset);
+    setCalendarOffset(nextDayOffset);
   };
 
   const weekBase = selectedOffset - selectedDate.getDay();
@@ -298,6 +361,80 @@ export const CalendarPage: React.FC = () => {
     viewMode === 'day'
       ? [selectedOffset]
       : Array.from({ length: 7 }, (_, i) => weekBase + i);
+
+  const handleCalendarKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.target !== event.currentTarget ||
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
+
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      shiftSelectedPeriod(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  };
+
+  const handleCalendarPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
+    if (swipeClickTimeoutRef.current !== null) {
+      window.clearTimeout(swipeClickTimeoutRef.current);
+      swipeClickTimeoutRef.current = null;
+    }
+    swipedMonthDayRef.current = false;
+
+    const target = event.target instanceof Element ? event.target : null;
+    const monthDay = target?.closest('[data-calendar-day]');
+    if (
+      !monthDay &&
+      target?.closest('button, a, input, select, textarea, [role="button"], [contenteditable="true"]')
+    ) {
+      pointerStartRef.current = null;
+      return;
+    }
+
+    pointerStartRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      isMonthDay: Boolean(monthDay),
+    };
+  };
+
+  const handleCalendarPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    const start = pointerStartRef.current;
+    pointerStartRef.current = null;
+    if (!start || start.pointerId !== event.pointerId) return;
+
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (Math.abs(deltaX) < 64 || Math.abs(deltaX) < Math.abs(deltaY) * 1.35) return;
+
+    if (start.isMonthDay) {
+      swipedMonthDayRef.current = true;
+      swipeClickTimeoutRef.current = window.setTimeout(() => {
+        swipedMonthDayRef.current = false;
+        swipeClickTimeoutRef.current = null;
+      }, 500);
+    }
+    shiftSelectedPeriod(deltaX < 0 ? 1 : -1);
+  };
+
+  const handleCalendarClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!swipedMonthDayRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    swipedMonthDayRef.current = false;
+    if (swipeClickTimeoutRef.current !== null) {
+      window.clearTimeout(swipeClickTimeoutRef.current);
+      swipeClickTimeoutRef.current = null;
+    }
+  };
 
   // Current time indicator position across full 24 hours
   const now = new Date();
@@ -356,7 +493,7 @@ export const CalendarPage: React.FC = () => {
             </span>
             <button
               type="button"
-              onClick={() => setSelectedOffset(0)}
+              onClick={() => setCalendarOffset(0)}
               aria-label="Go to today"
               title="Go to today"
               className="inline-flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-xs font-medium text-ink-700 hover:text-sage-600 cursor-pointer bloom-focus"
@@ -415,7 +552,22 @@ export const CalendarPage: React.FC = () => {
       {/* Calendar Main Grid + Selected Day Side Panel */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
         {/* Main Zooming Calendar Surface */}
-        <div className="xl:col-span-9">
+        <div
+          className="xl:col-span-9 rounded-organic-md bloom-focus"
+          role="region"
+          aria-label="Calendar"
+          aria-keyshortcuts="ArrowLeft ArrowRight"
+          tabIndex={0}
+          onKeyDown={handleCalendarKeyDown}
+          onPointerDown={handleCalendarPointerDown}
+          onPointerUp={handleCalendarPointerUp}
+          onPointerCancel={() => {
+            pointerStartRef.current = null;
+          }}
+          onClickCapture={handleCalendarClickCapture}
+          style={{ touchAction: 'pan-y pinch-zoom' }}
+        >
+          <motion.div animate={calendarMotion}>
           <AnimatePresence mode="wait">
             {viewMode === 'month' ? (
               <motion.div
@@ -457,11 +609,12 @@ export const CalendarPage: React.FC = () => {
                         <button
                           key={dayDate.toISOString()}
                           type="button"
-                          onClick={() => setSelectedOffset(diffDays)}
+                          onClick={() => setCalendarOffset(diffDays)}
                           onDoubleClick={() => {
-                            setSelectedOffset(diffDays);
+                            setCalendarOffset(diffDays);
                             setViewMode('day');
                           }}
+                          data-calendar-day
                           className={cn(
                             'flex flex-col items-start border-b border-r border-border-subtle/60 p-2 text-left transition-colors cursor-pointer bloom-focus',
                             isSelectedCell
@@ -537,7 +690,7 @@ export const CalendarPage: React.FC = () => {
                         <button
                           key={offset}
                           type="button"
-                          onClick={() => setSelectedOffset(offset)}
+                          onClick={() => setCalendarOffset(offset)}
                           aria-label={format(colDate, 'EEEE, MMMM d')}
                           className={cn(
                             'flex min-w-0 flex-col items-center justify-center border-l border-border-subtle/70 py-2 transition-colors cursor-pointer bloom-focus sm:py-3',
@@ -634,7 +787,7 @@ export const CalendarPage: React.FC = () => {
                                 <DraggableCalendarEvent
                                   key={ev.id}
                                   event={ev}
-                                  onSelect={() => setSelectedOffset(ev.dayOffset)}
+                                  onSelect={() => setCalendarOffset(ev.dayOffset)}
                                 />
                               ))}
                             </div>
@@ -645,11 +798,12 @@ export const CalendarPage: React.FC = () => {
                   </DndContext>
                 </OrganicCard>
                 <p className="mt-2 text-xs text-ink-400">
-                  Tip: Drag any block to magnetically reschedule, or double-click any time slot to plant a new block.
+                  Focus the calendar and use the left/right arrow keys, or swipe horizontally to change periods. Drag any block to reschedule, or double-click a time slot to plant a block.
                 </p>
               </motion.div>
             )}
           </AnimatePresence>
+          </motion.div>
         </div>
 
         {/* Selected Day Side Panel */}
@@ -712,14 +866,24 @@ export const CalendarPage: React.FC = () => {
                             {formatHour(ev.startHour + ev.durationHours)}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => deleteEvent(ev.id)}
-                          aria-label={`Delete ${ev.title}`}
-                          className="rounded-full p-1 text-ink-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-peach-50 hover:text-peach-600 cursor-pointer bloom-focus"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(ev)}
+                            aria-label={`Edit ${ev.title}`}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-400 hover:bg-sage-50 hover:text-sage-600 cursor-pointer bloom-focus"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteEvent(ev.id)}
+                            aria-label={`Delete ${ev.title}`}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-400 hover:bg-peach-50 hover:text-peach-600 cursor-pointer bloom-focus"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                       <p className="mt-1 text-sm font-medium text-ink-900">{ev.title}</p>
                       {ev.location ? (
@@ -761,11 +925,11 @@ export const CalendarPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Validated Create Time Block Dialog */}
+      {/* Validated Create or Edit Time Block Dialog */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Plant a Time Block</DialogTitle>
+            <DialogTitle>{editingEventId ? 'Edit Time Block' : 'Plant a Time Block'}</DialogTitle>
             <DialogDescription>
               Scheduling for {format(selectedDate, 'EEEE, MMMM d')}. Leave room around deep work.
             </DialogDescription>
@@ -863,7 +1027,7 @@ export const CalendarPage: React.FC = () => {
                 Cancel
               </Button>
               <Button type="submit" variant="primary">
-                Plant Time Block
+                {editingEventId ? 'Save Changes' : 'Plant Time Block'}
               </Button>
             </div>
           </form>

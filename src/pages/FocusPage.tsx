@@ -16,6 +16,7 @@ import {
   Sparkles,
   Trees,
   Volume2,
+  VolumeX,
   Waves,
   X,
 } from 'lucide-react';
@@ -53,8 +54,8 @@ export const FocusPage: React.FC = () => {
   const setFocusTask = useBloomStore((s) => s.setFocusTask);
   const toggleTask = useBloomStore((s) => s.toggleTask);
   const completeFocusSession = useBloomStore((s) => s.completeFocusSession);
-  const focusSessionsCompleted = useBloomStore((s) => s.focusSessionsCompleted);
   const soundEnabled = useBloomStore((s) => s.soundEnabled);
+  const setSoundEnabled = useBloomStore((s) => s.setSoundEnabled);
   const theme = useBloomStore((s) => s.theme);
   const todayISO = format(new Date(), 'yyyy-MM-dd');
 
@@ -63,6 +64,7 @@ export const FocusPage: React.FC = () => {
   const [isRunning, setIsRunning] = React.useState(false);
   const [immersiveStage, setImmersiveStage] = React.useState(false);
   const [focusSettingsOpen, setFocusSettingsOpen] = React.useState(false);
+  const [focusSoundMuted, setFocusSoundMuted] = React.useState(false);
   const [compactStage, setCompactStage] = React.useState(false);
   const [stageRingSize, setStageRingSize] = React.useState(296);
   const [phase, setPhase] = React.useState<'focus' | 'break'>('focus');
@@ -104,7 +106,7 @@ export const FocusPage: React.FC = () => {
     if (phase === 'break') {
       setPhase('focus');
       setSecondsLeft((selectedMinutes - breakAfterMinutes) * 60);
-      if (soundEnabled) soundscape.startAmbient(ambientPreset, ambientVolume / 100);
+      if (soundEnabled && !focusSoundMuted) soundscape.startAmbient(ambientPreset, ambientVolume / 100);
       return;
     }
 
@@ -128,6 +130,7 @@ export const FocusPage: React.FC = () => {
     phase,
     secondsLeft,
     selectedMinutes,
+    focusSoundMuted,
     soundEnabled,
   ]);
 
@@ -179,12 +182,12 @@ export const FocusPage: React.FC = () => {
   }, [clearPreviewTimer]);
 
   React.useEffect(() => {
-    if (!soundEnabled) {
+    if (!soundEnabled || focusSoundMuted) {
       clearPreviewTimer();
       setPreviewingPreset(null);
       soundscape.stopAmbient();
     }
-  }, [clearPreviewTimer, soundEnabled]);
+  }, [clearPreviewTimer, focusSoundMuted, soundEnabled]);
 
   const handleToggleRun = () => {
     setJustCompleted(false);
@@ -193,7 +196,7 @@ export const FocusPage: React.FC = () => {
       setPreviewingPreset(null);
       setIsRunning(true);
       setImmersiveStage(true);
-      if (soundEnabled && phase === 'focus') {
+      if (soundEnabled && !focusSoundMuted && phase === 'focus') {
         soundscape.startAmbient(ambientPreset, ambientVolume / 100);
       }
     } else {
@@ -235,7 +238,7 @@ export const FocusPage: React.FC = () => {
     clearPreviewTimer();
     setPreviewingPreset(null);
     setAmbientPreset(preset);
-    if (!soundEnabled) return;
+    if (!soundEnabled || focusSoundMuted) return;
     if (isRunning && phase === 'focus') {
       soundscape.startAmbient(preset, ambientVolume / 100);
       return;
@@ -310,6 +313,23 @@ export const FocusPage: React.FC = () => {
               className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-subtle bg-canvas-card text-ink-700 shadow-bloom-sm transition-colors hover:bg-canvas-subtle bloom-focus"
             >
               <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!soundEnabled) {
+                  setSoundEnabled(true);
+                  setFocusSoundMuted(false);
+                } else {
+                  setFocusSoundMuted((muted) => !muted);
+                }
+              }}
+              aria-label={soundEnabled && !focusSoundMuted ? 'Mute focus sound' : 'Enable focus sound'}
+              aria-pressed={!(soundEnabled && !focusSoundMuted)}
+              title={soundEnabled && !focusSoundMuted ? 'Mute focus sound' : 'Enable focus sound'}
+              className="absolute right-[4.25rem] top-[calc(env(safe-area-inset-top)+1rem)] z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-subtle bg-canvas-card text-ink-700 shadow-bloom-sm transition-colors hover:bg-canvas-subtle bloom-focus"
+            >
+              {soundEnabled && !focusSoundMuted ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5" aria-hidden="true" />}
             </button>
 
             <AnimatePresence>
@@ -480,7 +500,7 @@ export const FocusPage: React.FC = () => {
                     onClick={() => {
                       setPhase('focus');
                       setSecondsLeft((selectedMinutes - breakAfterMinutes) * 60);
-                      if (soundEnabled) {
+                      if (soundEnabled && !focusSoundMuted) {
                         soundscape.startAmbient(ambientPreset, ambientVolume / 100);
                       }
                     }}
@@ -537,9 +557,6 @@ export const FocusPage: React.FC = () => {
               Unhurried Deep Focus
             </h1>
           </div>
-          <PebbleBadge tone="amber">
-            {focusSessionsCompleted} sessions bloomed today
-          </PebbleBadge>
         </div>
 
         {/* Satisfying Session Completion Banner */}

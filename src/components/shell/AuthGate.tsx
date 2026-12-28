@@ -1,5 +1,6 @@
 import * as React from 'react';
 import type { User } from '@supabase/supabase-js';
+import { differenceInYears, format, isValid, parseISO } from 'date-fns';
 import { Loader2, LockKeyhole, Sprout } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Inputs';
@@ -21,7 +22,7 @@ export const AuthGate: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [loadingWorkspace, setLoadingWorkspace] = React.useState(false);
   const [mode, setMode] = React.useState<AuthMode>('signup');
   const [name, setName] = React.useState('');
-  const [age, setAge] = React.useState('');
+  const [dateOfBirth, setDateOfBirth] = React.useState('');
   const [gender, setGender] = React.useState('');
   const [customGender, setCustomGender] = React.useState('');
   const [email, setEmail] = React.useState('');
@@ -199,9 +200,10 @@ export const AuthGate: React.FC<React.PropsWithChildren> = ({ children }) => {
     try {
       if (mode === 'signup') {
         if (!name.trim()) throw new Error('Enter your name to create an account.');
-        const parsedAge = Number(age);
-        if (!Number.isInteger(parsedAge) || parsedAge < 13 || parsedAge > 120) {
-          throw new Error('Enter an age from 13 to 120.');
+        const parsedDob = parseISO(dateOfBirth);
+        const parsedAge = isValid(parsedDob) ? differenceInYears(new Date(), parsedDob) : NaN;
+        if (!Number.isInteger(parsedAge) || parsedAge < 13 || parsedAge > 120 || parsedDob > new Date()) {
+          throw new Error('Enter a valid date of birth for an age between 13 and 120.');
         }
         if (gender === 'self_describe' && !customGender.trim()) {
           throw new Error('Please describe your gender, or choose another option.');
@@ -211,9 +213,13 @@ export const AuthGate: React.FC<React.PropsWithChildren> = ({ children }) => {
           email: email.trim(),
           password,
           options: {
+            emailRedirectTo:
+              import.meta.env.VITE_APP_URL ||
+              window.location.origin,
             data: {
               full_name: name.trim(),
               age: parsedAge,
+              date_of_birth: dateOfBirth,
               gender: gender === 'self_describe' ? customGender.trim() : gender,
             },
           },
@@ -316,21 +322,18 @@ export const AuthGate: React.FC<React.PropsWithChildren> = ({ children }) => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="signup-age" className="mb-1.5 block text-sm font-medium text-ink-700">
-                    Age
+                  <label htmlFor="signup-dob" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Date of birth
                   </label>
                   <Input
-                    id="signup-age"
-                    name="age"
-                    type="number"
-                    inputMode="numeric"
-                    min={13}
-                    max={120}
+                    id="signup-dob"
+                    name="date_of_birth"
+                    type="date"
+                    max={format(new Date(), 'yyyy-MM-dd')}
                     required
-                    value={age}
-                    onChange={(event) => setAge(event.target.value)}
+                    value={dateOfBirth}
+                    onChange={(event) => setDateOfBirth(event.target.value)}
                     className="text-base"
-                    placeholder="13–120"
                   />
                 </div>
                 <div>

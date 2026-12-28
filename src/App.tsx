@@ -39,6 +39,9 @@ const LibraryPage = React.lazy(() =>
 const JournalPage = React.lazy(() =>
   import('@/pages/JournalPage').then((m) => ({ default: m.JournalPage }))
 );
+const ProfilePage = React.lazy(() =>
+  import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
 const LivingPenguinCompanion = React.lazy(() =>
   import('@/components/companion/LivingPenguinCompanion').then((m) => ({
     default: m.LivingPenguinCompanion,
@@ -112,6 +115,7 @@ const AppContent: React.FC = () => {
             {activeRoute === 'money' ? <MoneyPage key="money" /> : null}
             {activeRoute === 'vision' ? <VisionBoardPage key="vision" /> : null}
             {activeRoute === 'library' ? <LibraryPage key="library" /> : null}
+            {activeRoute === 'profile' ? <ProfilePage key="profile" /> : null}
           </AnimatePresence>
         </React.Suspense>
       </NavigationShell>

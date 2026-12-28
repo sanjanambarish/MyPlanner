@@ -6,6 +6,7 @@ import {
   Check,
   CircleDot,
   Link2,
+  Pencil,
   Plus,
   Sparkles,
   Sprout,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useBloomStore, type BloomGoal, type CategoryTone } from '@/store/useBloomStore';
 import { cn } from '@/lib/utils';
-import { EASE_ORGANIC, pageTransitionVariants, SPRING_GENTLE, SPRING_TACTILE } from '@/lib/motion';
+import { pageTransitionVariants, SPRING_GENTLE, SPRING_TACTILE } from '@/lib/motion';
 import { OrganicCard } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { NumberTicker } from '@/components/ui/NumberTicker';
@@ -33,18 +34,6 @@ const LivingPlantIllustration: React.FC<{ progress: number; category: CategoryTo
   progress,
   category,
 }) => {
-  const stemHeight = 22 + (progress / 100) * 78;
-  const stemTopY = 138 - stemHeight;
-
-  const flowerColor =
-    category === 'work'
-      ? '#E07A5F'
-      : category === 'fitness'
-      ? '#E9B44C'
-      : category === 'creative'
-      ? '#9B7EDE'
-      : '#F28482';
-
   const stageLabel =
     progress < 25
       ? 'Rooting Seed'
@@ -54,110 +43,18 @@ const LivingPlantIllustration: React.FC<{ progress: number; category: CategoryTo
       ? 'Leafy Stem'
       : 'Full Bloom';
 
+  const stageImage =
+    progress < 50
+      ? '/images/goal-stages/seed-to-tree.png'
+      : '/images/goal-stages/sapling-to-bloom.png';
+
   return (
     <div className="relative flex flex-col items-center">
-      <svg
-        width="150"
-        height="176"
-        viewBox="0 0 150 176"
-        role="img"
-        aria-label={`Botanical goal plant at ${progress}% growth (${stageLabel})`}
-        className="overflow-visible"
-      >
-        <circle cx="75" cy="90" r="56" fill="hsl(var(--sage-200) / 0.25)" />
-
-        <motion.path
-          fill="none"
-          stroke="#4B7B58"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-          animate={{
-            d: `M 75 138 Q ${75 - progress * 0.08} ${138 - stemHeight * 0.5} 75 ${stemTopY}`,
-          }}
-          transition={{ duration: 0.8, ease: EASE_ORGANIC }}
-        />
-
-        <motion.path
-          d="M 75 118 Q 48 110 46 95 Q 64 96 75 114"
-          fill="#6A9C78"
-          initial={false}
-          animate={{
-            scale: progress >= 18 ? 1 : 0,
-            opacity: progress >= 18 ? 1 : 0,
-          }}
-          style={{ transformOrigin: '75px 118px' }}
-          transition={SPRING_GENTLE}
-        />
-        <motion.path
-          d="M 75 112 Q 102 102 104 88 Q 86 90 75 108"
-          fill="#558763"
-          initial={false}
-          animate={{
-            scale: progress >= 32 ? 1 : 0,
-            opacity: progress >= 32 ? 1 : 0,
-          }}
-          style={{ transformOrigin: '75px 112px' }}
-          transition={SPRING_GENTLE}
-        />
-
-        <motion.path
-          d="M 75 90 Q 45 78 48 63 Q 66 67 75 86"
-          fill="#74A882"
-          initial={false}
-          animate={{
-            scale: progress >= 50 ? 1 : 0,
-            opacity: progress >= 50 ? 1 : 0,
-          }}
-          style={{ transformOrigin: '75px 90px' }}
-          transition={SPRING_GENTLE}
-        />
-        <motion.path
-          d="M 75 84 Q 104 72 102 58 Q 84 62 75 80"
-          fill="#4B7B58"
-          initial={false}
-          animate={{
-            scale: progress >= 64 ? 1 : 0,
-            opacity: progress >= 64 ? 1 : 0,
-          }}
-          style={{ transformOrigin: '75px 84px' }}
-          transition={SPRING_GENTLE}
-        />
-
-        <motion.g
-          animate={{ y: stemTopY - 4 }}
-          transition={{ duration: 0.8, ease: EASE_ORGANIC }}
-        >
-          {progress >= 72 ? (
-            <motion.g
-              initial={{ scale: 0.3 }}
-              animate={{ scale: 1 }}
-              transition={SPRING_GENTLE}
-            >
-              {[0, 60, 120, 180, 240, 300].map((deg) => (
-                <ellipse
-                  key={deg}
-                  cx="75"
-                  cy="-10"
-                  rx="6.5"
-                  ry="12"
-                  fill={flowerColor}
-                  opacity={0.92}
-                  transform={`rotate(${deg} 75 0)`}
-                />
-              ))}
-              <circle cx="75" cy="0" r="6.5" fill="#F6C95E" />
-            </motion.g>
-          ) : progress >= 45 ? (
-            <ellipse cx="75" cy="-4" rx="6" ry="9" fill={flowerColor} opacity={0.8} />
-          ) : (
-            <circle cx="75" cy="-2" r="4" fill="#74A882" />
-          )}
-        </motion.g>
-
-        <ellipse cx="75" cy="138" rx="28" ry="5" fill="#5C4738" />
-        <path d="M 45 138 L 52 168 Q 75 173 98 168 L 105 138 Z" fill="#D97C5F" />
-        <rect x="42" y="133" width="66" height="8" rx="4" fill="#E48D72" />
-      </svg>
+      <img
+        src={stageImage}
+        alt={`${category} goal growth stage: ${stageLabel}, ${progress}% complete`}
+        className="h-36 w-56 rounded-organic-md object-cover shadow-bloom-xs"
+      />
       <span className="mt-1 font-mono text-[11px] text-sage-600">{stageLabel}</span>
     </div>
   );
@@ -166,7 +63,10 @@ const LivingPlantIllustration: React.FC<{ progress: number; category: CategoryTo
 const GoalCard: React.FC<{ goal: BloomGoal }> = ({ goal }) => {
   const habits = useBloomStore((s) => s.habits);
   const toggleGoalMilestone = useBloomStore((s) => s.toggleGoalMilestone);
+  const addGoalMilestone = useBloomStore((s) => s.addGoalMilestone);
+  const deleteGoalMilestone = useBloomStore((s) => s.deleteGoalMilestone);
   const sproutSuggestedActionToToday = useBloomStore((s) => s.sproutSuggestedActionToToday);
+  const [milestoneDraft, setMilestoneDraft] = React.useState('');
 
   const linkedHabits = habits.filter((h) => goal.linkedHabitIds.includes(h.id));
 
@@ -216,43 +116,68 @@ const GoalCard: React.FC<{ goal: BloomGoal }> = ({ goal }) => {
           Growth Milestones
         </p>
         {goal.milestones.map((ms) => (
-          <motion.button
+          <motion.div
             key={ms.id}
-            type="button"
-            whileTap={{ scale: 0.985 }}
             transition={SPRING_TACTILE}
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              toggleGoalMilestone(goal.id, ms.id, { x: r.left + r.width / 2, y: r.top });
-            }}
-            aria-pressed={ms.completed}
             className={cn(
-              'flex w-full items-center gap-3 rounded-organic-md border px-3.5 py-2.5 text-left transition-colors cursor-pointer bloom-focus',
+              'flex w-full items-center gap-3 rounded-organic-md border px-2 py-1.5 text-left transition-colors',
               ms.completed
                 ? 'border-sage-200 bg-sage-50/70'
                 : 'border-border-subtle bg-canvas-card hover:border-sage-300'
             )}
           >
-            <span
-              className={cn(
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.985 }}
+              onClick={(event) => {
+                const r = event.currentTarget.getBoundingClientRect();
+                toggleGoalMilestone(goal.id, ms.id, { x: r.left + r.width / 2, y: r.top });
+              }}
+              aria-pressed={ms.completed}
+              className="flex min-h-11 flex-1 items-center gap-3 rounded-organic-sm text-left cursor-pointer bloom-focus"
+            >
+              <span className={cn(
                 'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
-                ms.completed
-                  ? 'border-sage-500 bg-sage-500 text-white'
-                  : 'border-border-strong'
-              )}
-            >
-              {ms.completed ? <Check className="h-3 w-3 stroke-[2.8]" /> : null}
-            </span>
-            <span
-              className={cn(
-                'text-xs font-medium',
+                ms.completed ? 'border-sage-500 bg-sage-500 text-white' : 'border-border-strong'
+              )}>
+                {ms.completed ? <Check className="h-3 w-3 stroke-[2.8]" /> : null}
+              </span>
+              <span className={cn(
+                'flex-1 text-xs font-medium',
                 ms.completed ? 'line-through text-ink-400' : 'text-ink-900'
-              )}
+              )}>
+                {ms.title}
+              </span>
+            </motion.button>
+            <button
+              type="button"
+              aria-label={`Remove milestone ${ms.title}`}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-400 hover:bg-peach-50 hover:text-peach-600 bloom-focus"
+              onClick={() => deleteGoalMilestone(goal.id, ms.id)}
             >
-              {ms.title}
-            </span>
-          </motion.button>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </motion.div>
         ))}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!milestoneDraft.trim()) return;
+            addGoalMilestone(goal.id, milestoneDraft);
+            setMilestoneDraft('');
+          }}
+          className="flex gap-2"
+        >
+          <Input
+            value={milestoneDraft}
+            onChange={(event) => setMilestoneDraft(event.target.value)}
+            placeholder="Add your own milestone"
+            aria-label={`New milestone for ${goal.title}`}
+          />
+          <Button type="submit" variant="soft" aria-label="Add milestone">
+            <Plus className="h-4 w-4" />
+          </Button>
+        </form>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-organic-md border border-amber-400/35 bg-amber-50/65 p-3.5">
@@ -287,17 +212,23 @@ const MonthlyDailyRootsTracker: React.FC = () => {
   const goals = useBloomStore((s) => s.goals);
   const toggleHabitMonthDay = useBloomStore((s) => s.toggleHabitMonthDay);
   const addHabit = useBloomStore((s) => s.addHabit);
+  const updateHabit = useBloomStore((s) => s.updateHabit);
   const deleteHabit = useBloomStore((s) => s.deleteHabit);
 
   const [newRootTitle, setNewRootTitle] = React.useState('');
   const [newRootCategory, setNewRootCategory] = React.useState<CategoryTone>('ritual');
   const [newRootCue, setNewRootCue] = React.useState('');
   const [linkedGoalId, setLinkedGoalId] = React.useState('');
+  const [editingHabitId, setEditingHabitId] = React.useState<string | null>(null);
+  const [editRootTitle, setEditRootTitle] = React.useState('');
+  const [editRootCue, setEditRootCue] = React.useState('');
+  const [editRootCategory, setEditRootCategory] = React.useState<CategoryTone>('ritual');
 
   const now = new Date();
   const daysInMonth = getDaysInMonth(now); // 30 or 31 (or 28/29 in Feb)
   const todayDayNum = now.getDate();
   const monthLabel = format(now, 'MMMM yyyy');
+  const monthKey = format(now, 'yyyy-MM');
   const dayCircles = React.useMemo(
     () => Array.from({ length: daysInMonth }, (_, i) => i + 1),
     [daysInMonth]
@@ -376,7 +307,8 @@ const MonthlyDailyRootsTracker: React.FC = () => {
       <div className="space-y-4">
         {habits.length > 0 ? (
           habits.map((habit) => {
-            const completedDays = habit.monthlyCompletedDays ?? [];
+            const completedDays =
+              habit.monthKey && habit.monthKey !== monthKey ? [] : habit.monthlyCompletedDays ?? [];
             const doneCount = completedDays.length;
             const monthPct = Math.round((doneCount / daysInMonth) * 100);
             const linkedGoal = goals.find((g) => g.id === habit.linkedGoalId);
@@ -411,6 +343,20 @@ const MonthlyDailyRootsTracker: React.FC = () => {
                         transition={SPRING_GENTLE}
                       />
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingHabitId(habit.id);
+                        setEditRootTitle(habit.title);
+                        setEditRootCue(habit.cue);
+                        setEditRootCategory(habit.category);
+                      }}
+                      aria-label={`Edit Daily Root ${habit.title}`}
+                      title="Edit Daily Root"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-400 hover:bg-sage-100 hover:text-sage-600 transition-colors cursor-pointer bloom-focus"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => deleteHabit(habit.id)}
@@ -475,6 +421,55 @@ const MonthlyDailyRootsTracker: React.FC = () => {
           />
         )}
       </div>
+      <Dialog
+        open={Boolean(editingHabitId)}
+        onOpenChange={(open) => {
+          if (!open) setEditingHabitId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Daily Root</DialogTitle>
+            <DialogDescription>Update the root details while keeping its checked days.</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!editingHabitId || !editRootTitle.trim()) return;
+              updateHabit(editingHabitId, {
+                title: editRootTitle.trim(),
+                cue: editRootCue.trim(),
+                category: editRootCategory,
+              });
+              setEditingHabitId(null);
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label htmlFor="edit-root-title" className="mb-1.5 block text-sm font-medium text-ink-700">Daily Root</label>
+              <Input id="edit-root-title" required value={editRootTitle} onChange={(event) => setEditRootTitle(event.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="edit-root-cue" className="mb-1.5 block text-sm font-medium text-ink-700">Cue</label>
+              <Input id="edit-root-cue" value={editRootCue} onChange={(event) => setEditRootCue(event.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="edit-root-category" className="mb-1.5 block text-sm font-medium text-ink-700">Category</label>
+              <select id="edit-root-category" value={editRootCategory} onChange={(event) => setEditRootCategory(event.target.value as CategoryTone)} className="h-11 w-full rounded-organic-md border border-border-subtle bg-canvas-subtle/60 px-3 text-sm text-ink-900">
+                <option value="ritual">Ritual</option>
+                <option value="work">Work</option>
+                <option value="fitness">Fitness</option>
+                <option value="self-care">Self-Care</option>
+                <option value="creative">Creative</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEditingHabitId(null)}>Cancel</Button>
+              <Button type="submit">Save changes</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -490,6 +485,10 @@ export const GoalsPage: React.FC = () => {
   const [why, setWhy] = React.useState('');
   const [category, setCategory] = React.useState<CategoryTone>('creative');
   const [suggestedAction, setSuggestedAction] = React.useState('');
+  const [milestoneInput, setMilestoneInput] = React.useState('');
+  const [milestoneDrafts, setMilestoneDrafts] = React.useState<string[]>([]);
+  const [suggestingMilestones, setSuggestingMilestones] = React.useState(false);
+  const [milestoneSuggestionError, setMilestoneSuggestionError] = React.useState('');
 
   const daysInMonth = getDaysInMonth(new Date());
 
@@ -501,11 +500,76 @@ export const GoalsPage: React.FC = () => {
       why: why.trim() || 'Grow steadily with joy and patience.',
       category,
       suggestedAction: suggestedAction.trim() || `Spend 20 calm minutes on ${title.trim()}`,
+      milestones: milestoneDrafts.map((milestone, index) => ({
+        id: `m-${Date.now()}-${index}`,
+        title: milestone,
+        completed: false,
+      })),
     });
     setTitle('');
     setWhy('');
     setSuggestedAction('');
+    setMilestoneDrafts([]);
+    setMilestoneInput('');
     setDialogOpen(false);
+  };
+
+  const handleSuggestMilestones = async () => {
+    if (!title.trim()) {
+      setMilestoneSuggestionError('Add your goal first so Pip can tailor the milestones.');
+      return;
+    }
+    setSuggestingMilestones(true);
+    setMilestoneSuggestionError('');
+    try {
+      const response = await fetch('/api/ollama/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'qwen3:8b',
+          messages: [
+            {
+              role: 'system',
+              content: 'Suggest realistic goal milestones. Return only a numbered list, one actionable milestone per line, no intro or conclusion.',
+            },
+            {
+              role: 'user',
+              content: `Suggest 4 to 6 achievable, specific milestones for this goal. Consider its purpose and domain.\nGoal: ${title.trim()}\nWhy it matters: ${why.trim() || 'Not specified'}\nDomain: ${category}`,
+            },
+          ],
+          stream: false,
+          think: false,
+          options: { temperature: 0.3 },
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { message?: { content?: unknown }; error?: string }
+        | null;
+      if (!response.ok) {
+        throw new Error(
+          payload?.error ||
+            (response.status === 404
+              ? 'Pip AI is available locally only. Start Ollama with Qwen3 8B and try again.'
+              : `Pip AI request failed (${response.status}).`)
+        );
+      }
+      if (typeof payload?.message?.content !== 'string') {
+        throw new Error('Pip AI returned an invalid suggestion. Please try again.');
+      }
+      const suggestions = payload.message.content
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
+        .filter((line) => line.length > 0)
+        .slice(0, 6);
+      if (suggestions.length === 0) throw new Error('Pip did not return any milestones. Try again.');
+      setMilestoneDrafts(suggestions);
+    } catch (error) {
+      setMilestoneSuggestionError(
+        error instanceof Error ? error.message : 'Could not get milestone suggestions from Pip.'
+      );
+    } finally {
+      setSuggestingMilestones(false);
+    }
   };
 
   return (
@@ -701,6 +765,56 @@ export const GoalsPage: React.FC = () => {
                 />
               </div>
             </div>
+
+            <section className="space-y-2.5 rounded-organic-md border border-border-subtle bg-canvas-subtle/45 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-medium text-ink-900">Goal milestones</h3>
+                  <p className="text-xs text-ink-500">Write your own or ask local Pip for suggestions.</p>
+                </div>
+                <Button type="button" size="sm" variant="soft" disabled={suggestingMilestones} onClick={handleSuggestMilestones}>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {suggestingMilestones ? 'Thinking…' : 'Suggest with Pip'}
+                </Button>
+              </div>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!milestoneInput.trim()) return;
+                  setMilestoneDrafts((existing) => [...existing, milestoneInput.trim()]);
+                  setMilestoneInput('');
+                }}
+                className="flex gap-2"
+              >
+                <Input
+                  value={milestoneInput}
+                  onChange={(event) => setMilestoneInput(event.target.value)}
+                  placeholder="Add a milestone"
+                  aria-label="Write a goal milestone"
+                />
+                <Button type="submit" variant="soft" aria-label="Add written milestone">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </form>
+              {milestoneDrafts.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {milestoneDrafts.map((milestone, index) => (
+                    <li key={`${milestone}-${index}`} className="flex items-center justify-between gap-2 rounded-xl bg-canvas-card px-3 py-2 text-xs text-ink-700">
+                      <span>{milestone}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove milestone: ${milestone}`}
+                        onClick={() => setMilestoneDrafts((current) => current.filter((_, i) => i !== index))}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-400 hover:bg-peach-50 hover:text-peach-600 bloom-focus"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {milestoneSuggestionError ? <p role="alert" className="text-xs text-peach-600">{milestoneSuggestionError}</p> : null}
+            </section>
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>

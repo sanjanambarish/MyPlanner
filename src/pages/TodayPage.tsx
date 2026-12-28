@@ -28,6 +28,7 @@ import {
   MoreHorizontal,
   MoonStar,
   Palette,
+  Pencil,
   Plus,
   Settings2,
   Sparkles,
@@ -96,6 +97,7 @@ const TaskRow: React.FC<{
   onFocus: (id: string) => void;
   onReflectReason: (task: BloomTask) => void;
   onSetReminder: (id: string, enabled: boolean, time?: string) => void;
+  onEdit: (task: BloomTask) => void;
   onDelete: (id: string) => void;
 }> = React.memo(
   ({
@@ -105,6 +107,7 @@ const TaskRow: React.FC<{
     onFocus,
     onReflectReason,
     onSetReminder,
+    onEdit,
     onDelete,
   }) => {
     const [rippleKey, setRippleKey] = React.useState<number | null>(null);
@@ -307,6 +310,15 @@ const TaskRow: React.FC<{
 
           <div className="hidden shrink-0 items-center gap-1 sm:flex">
             {reminderControl}
+            <button
+              type="button"
+              onClick={() => onEdit(task)}
+              title="Edit task"
+              aria-label={`Edit ${task.title}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
             {!task.completed ? (
               <button
                 type="button"
@@ -378,6 +390,15 @@ const TaskRow: React.FC<{
             className="relative z-10 col-span-4 flex items-center justify-end gap-1 border-t border-border-subtle pt-2 sm:hidden"
           >
             {reminderControl}
+            <button
+              type="button"
+              onClick={() => onEdit(task)}
+              title="Edit task"
+              aria-label={`Edit ${task.title}`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-500 hover:bg-sage-100 hover:text-sage-600 bloom-focus"
+            >
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+            </button>
             {!task.completed ? (
               <button
                 type="button"
@@ -414,8 +435,10 @@ export const TodayPage: React.FC = () => {
   const updateTaskReminder = useBloomStore((s) => s.updateTaskReminder);
   const setNotificationStatus = useBloomStore((s) => s.setNotificationStatus);
   const deleteTask = useBloomStore((s) => s.deleteTask);
+  const updateTask = useBloomStore((s) => s.updateTask);
 
   const habits = useBloomStore((s) => s.habits);
+  const routines = useBloomStore((s) => s.routines);
   const toggleHabit = useBloomStore((s) => s.toggleHabit);
   const addHabit = useBloomStore((s) => s.addHabit);
   const deleteHabit = useBloomStore((s) => s.deleteHabit);
@@ -448,6 +471,13 @@ export const TodayPage: React.FC = () => {
   const [newTaskTimeHint, setNewTaskTimeHint] = React.useState<string>('');
   const [newTaskReminderTime, setNewTaskReminderTime] = React.useState<string>('');
   const [newTaskEssential, setNewTaskEssential] = React.useState<boolean>(true);
+  const [editingTask, setEditingTask] = React.useState<BloomTask | null>(null);
+  const [editTaskTitle, setEditTaskTitle] = React.useState('');
+  const [editTaskPurpose, setEditTaskPurpose] = React.useState('');
+  const [editTaskCategory, setEditTaskCategory] = React.useState<CategoryTone>('work');
+  const [editTaskDuration, setEditTaskDuration] = React.useState('25');
+  const [editTaskDueDate, setEditTaskDueDate] = React.useState('');
+  const [editTaskEssential, setEditTaskEssential] = React.useState(true);
   const [editingIntention, setEditingIntention] = React.useState(false);
   const [isPhoneViewport, setIsPhoneViewport] = React.useState(false);
   const [moodCheckInOpen, setMoodCheckInOpen] = React.useState(false);
@@ -530,7 +560,11 @@ export const TodayPage: React.FC = () => {
   const uncompletedTasks = todayTasks.filter((t) => !t.completed);
   const taskRatio = todayTasks.length > 0 ? completedTasks / todayTasks.length : 0;
   const completedHabits = habits.filter((h) => h.completedToday).length;
-  const habitRatio = habits.length > 0 ? completedHabits / habits.length : 0;
+  const completedRoutines = routines.filter((routine) => routine.completed).length;
+  const habitRatio =
+    habits.length + routines.length > 0
+      ? (completedHabits + completedRoutines) / (habits.length + routines.length)
+      : 0;
   const waterRatio = Math.min(1, waterMl / waterGoalMl);
   const harmonyPercent = Math.round((taskRatio * 0.5 + habitRatio * 0.3 + waterRatio * 0.2) * 100);
 
@@ -582,6 +616,30 @@ export const TodayPage: React.FC = () => {
     setComposerExpanded(false);
   };
 
+  const openTaskEditor = (task: BloomTask) => {
+    setEditingTask(task);
+    setEditTaskTitle(task.title);
+    setEditTaskPurpose(task.purpose ?? '');
+    setEditTaskCategory(task.category);
+    setEditTaskDuration(String(task.durationMin));
+    setEditTaskDueDate(task.dueDate ?? '');
+    setEditTaskEssential(task.essential);
+  };
+
+  const handleUpdateTask = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingTask || !editTaskTitle.trim()) return;
+    updateTask(editingTask.id, {
+      title: editTaskTitle.trim(),
+      purpose: editTaskPurpose.trim() || undefined,
+      category: editTaskCategory,
+      durationMin: Math.max(1, Number(editTaskDuration) || 25),
+      dueDate: editTaskDueDate || undefined,
+      essential: editTaskEssential,
+    });
+    setEditingTask(null);
+  };
+
   const handleSetTaskReminder = async (id: string, enabled: boolean, time?: string) => {
     if (enabled && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
       const res = await requestAndSubscribePush();
@@ -630,8 +688,9 @@ export const TodayPage: React.FC = () => {
 
   const downloadTasksCsv = () => {
     const headers = [
+      'Record Type',
       'Date',
-      'Task Title',
+      'Title',
       'Purpose',
       'Domain',
       'Duration (min)',
@@ -639,7 +698,8 @@ export const TodayPage: React.FC = () => {
       'Reason (If Unfinished)',
     ];
     const escapeCsv = (val: string) => `"${(val || '').replace(/"/g, '""')}"`;
-    const rows = analysisTasks.map((t) => [
+    const taskRows = analysisTasks.map((t) => [
+      escapeCsv('Task'),
       escapeCsv(t.createdAt || todayISO),
       escapeCsv(t.title),
       escapeCsv(t.purpose || '—'),
@@ -648,13 +708,34 @@ export const TodayPage: React.FC = () => {
       escapeCsv(t.completed ? 'Completed' : 'Not Completed'),
       escapeCsv(t.completed ? '—' : t.unfinishedReason || 'No reason recorded yet'),
     ]);
+    const rootRows = habits.map((habit) => [
+      escapeCsv('Daily Root'),
+      escapeCsv(todayISO),
+      escapeCsv(habit.title),
+      escapeCsv(habit.cue || '—'),
+      escapeCsv(CATEGORY_META[habit.category]?.label || habit.category),
+      '',
+      escapeCsv(habit.completedToday ? 'Completed today' : 'Not completed today'),
+      '',
+    ]);
+    const ritualRows = routines.map((routine) => [
+      escapeCsv(`${routine.period === 'morning' ? 'Morning' : 'Evening'} Ritual`),
+      escapeCsv(todayISO),
+      escapeCsv(routine.title),
+      escapeCsv('Today’s ritual status snapshot'),
+      escapeCsv(routine.period === 'morning' ? 'Morning' : 'Evening'),
+      escapeCsv(routine.duration),
+      escapeCsv(routine.completed ? 'Completed today' : 'Not completed today'),
+      '',
+    ]);
+    const rows = [...taskRows, ...rootRows, ...ritualRows];
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `bloomday-tasks-analysis-${analysisRangeType}-${todayISO}.csv`;
+    link.download = `bloomday-analysis-${analysisRangeType}-${todayISO}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -682,6 +763,32 @@ export const TodayPage: React.FC = () => {
           t.completed ? '✓ Completed' : 'Unfinished'
         }</td>
           <td>${esc(t.completed ? '—' : t.unfinishedReason || 'Not logged')}</td>
+        </tr>`
+      )
+      .join('');
+    const rootsHtml = habits
+      .map(
+        (habit) => `<tr>
+          <td>${esc(todayISO)}</td>
+          <td><strong>${esc(habit.title)}</strong></td>
+          <td>${esc(habit.cue || '—')}</td>
+          <td>${esc(CATEGORY_META[habit.category]?.label || habit.category)}</td>
+          <td class="${habit.completedToday ? 'done' : 'pending'}">${
+          habit.completedToday ? '✓ Completed today' : 'Not completed today'
+        }</td>
+        </tr>`
+      )
+      .join('');
+    const ritualsHtml = routines
+      .map(
+        (routine) => `<tr>
+          <td>${esc(todayISO)}</td>
+          <td><strong>${esc(routine.title)}</strong></td>
+          <td>${routine.period === 'morning' ? 'Morning' : 'Evening'}</td>
+          <td>${esc(routine.duration)}</td>
+          <td class="${routine.completed ? 'done' : 'pending'}">${
+          routine.completed ? '✓ Completed today' : 'Not completed today'
+        }</td>
         </tr>`
       )
       .join('');
@@ -716,6 +823,8 @@ export const TodayPage: React.FC = () => {
     <div class="card"><div>Unfinished / Reflected</div><div class="num">${
       analysisTasks.length - doneCount
     }</div></div>
+    <div class="card"><div>Roots tended today</div><div class="num">${completedHabits}/${habits.length}</div></div>
+    <div class="card"><div>Rituals tended today</div><div class="num">${completedRoutines}/${routines.length}</div></div>
   </div>
   <table>
     <thead>
@@ -730,6 +839,12 @@ export const TodayPage: React.FC = () => {
     </thead>
     <tbody>${rowsHtml}</tbody>
   </table>
+  <h2>Daily Roots · today’s snapshot</h2>
+  <table><thead><tr><th>Date</th><th>Root</th><th>Cue</th><th>Domain</th><th>Status</th></tr></thead>
+    <tbody>${rootsHtml || '<tr><td colspan="5">No daily roots yet.</td></tr>'}</tbody></table>
+  <h2>Morning & Evening Rituals · today’s snapshot</h2>
+  <table><thead><tr><th>Date</th><th>Ritual</th><th>Period</th><th>Duration</th><th>Status</th></tr></thead>
+    <tbody>${ritualsHtml || '<tr><td colspan="5">No rituals yet.</td></tr>'}</tbody></table>
 </body>
 </html>`;
 
@@ -991,9 +1106,9 @@ export const TodayPage: React.FC = () => {
                 </p>
               </div>
               <div className="rounded-organic-sm bg-canvas-subtle/70 p-2.5">
-                <p className="text-[11px] text-ink-500">Roots</p>
+                <p className="text-[11px] text-ink-500">Roots & rituals</p>
                 <p className="mt-0.5 font-mono text-sm font-semibold text-sage-600">
-                  {completedHabits}/{habits.length}
+                  {completedHabits + completedRoutines}/{habits.length + routines.length}
                 </p>
               </div>
               <div className="rounded-organic-sm bg-canvas-subtle/70 p-2.5">
@@ -1304,6 +1419,7 @@ export const TodayPage: React.FC = () => {
                       onFocus={handleStartFocus}
                       onReflectReason={handleOpenReflection}
                       onSetReminder={handleSetTaskReminder}
+                      onEdit={openTaskEditor}
                       onDelete={deleteTask}
                     />
                   ))}
@@ -1591,6 +1707,54 @@ export const TodayPage: React.FC = () => {
         </div>
       </div>
 
+      <Dialog
+        open={Boolean(editingTask)}
+        onOpenChange={(open) => {
+          if (!open) setEditingTask(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit task</DialogTitle>
+            <DialogDescription>Update the details without losing its completion status.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleUpdateTask} className="space-y-4">
+            <div>
+              <label htmlFor="edit-task-title" className="mb-1.5 block text-sm font-medium text-ink-700">Title</label>
+              <Input id="edit-task-title" required value={editTaskTitle} onChange={(e) => setEditTaskTitle(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="edit-task-purpose" className="mb-1.5 block text-sm font-medium text-ink-700">Purpose</label>
+              <Textarea id="edit-task-purpose" value={editTaskPurpose} onChange={(e) => setEditTaskPurpose(e.target.value)} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="edit-task-category" className="mb-1.5 block text-sm font-medium text-ink-700">Category</label>
+                <select id="edit-task-category" value={editTaskCategory} onChange={(e) => setEditTaskCategory(e.target.value as CategoryTone)} className="h-11 w-full rounded-organic-md border border-border-subtle bg-canvas-subtle/60 px-3 text-sm text-ink-900">
+                  {Object.entries(CATEGORY_META).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="edit-task-duration" className="mb-1.5 block text-sm font-medium text-ink-700">Minutes</label>
+                <Input id="edit-task-duration" type="number" min={1} max={1440} required value={editTaskDuration} onChange={(e) => setEditTaskDuration(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="edit-task-date" className="mb-1.5 block text-sm font-medium text-ink-700">Due date</label>
+                <Input id="edit-task-date" type="date" value={editTaskDueDate} onChange={(e) => setEditTaskDueDate(e.target.value)} />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-ink-700">
+              <input type="checkbox" checked={editTaskEssential} onChange={(e) => setEditTaskEssential(e.target.checked)} />
+              Mark as essential
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEditingTask(null)}>Cancel</Button>
+              <Button type="submit">Save changes</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* DOWNLOAD TASKS & PURPOSE ANALYSIS MODAL (WEEK OR MONTH) */}
       <Dialog open={analysisModalOpen} onOpenChange={setAnalysisModalOpen}>
         <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto">
@@ -1602,7 +1766,7 @@ export const TodayPage: React.FC = () => {
             </div>
             <DialogTitle>Download Tasks Analysis Report</DialogTitle>
             <DialogDescription>
-              Includes every task, its purpose, whether it was completed or not, and the reflection reason you gave.
+              Includes tasks for the selected period plus current completion snapshots for Daily Roots and morning/evening rituals.
             </DialogDescription>
           </DialogHeader>
 
@@ -1727,7 +1891,7 @@ export const TodayPage: React.FC = () => {
                 type="button"
                 variant="soft"
                 onClick={downloadTasksPrintableHtml}
-                disabled={analysisTasks.length === 0}
+                disabled={analysisTasks.length + habits.length + routines.length === 0}
               >
                 <FileText className="h-4 w-4 text-sage-600" /> Download HTML / Print Report
               </Button>
@@ -1735,7 +1899,7 @@ export const TodayPage: React.FC = () => {
                 type="button"
                 variant="primary"
                 onClick={downloadTasksCsv}
-                disabled={analysisTasks.length === 0}
+                disabled={analysisTasks.length + habits.length + routines.length === 0}
               >
                 <FileSpreadsheet className="h-4 w-4" /> Download CSV (Excel)
               </Button>

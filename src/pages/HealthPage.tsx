@@ -23,6 +23,7 @@ import {
   Moon,
   MoonStar,
   Pill,
+  Pencil,
   Plus,
   Sparkles,
   Sun,
@@ -46,6 +47,7 @@ import { EASE_ORGANIC, pageTransitionVariants, SPRING_GENTLE, SPRING_TACTILE } f
 import { OrganicCard } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { NumberTicker } from '@/components/ui/NumberTicker';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const FREQUENCY_LABELS: Record<ReminderFrequency, string> = {
@@ -307,6 +309,7 @@ export const HealthPage: React.FC = () => {
   const routines = useBloomStore((s) => s.routines);
   const toggleRoutine = useBloomStore((s) => s.toggleRoutine);
   const addRoutine = useBloomStore((s) => s.addRoutine);
+  const updateRoutine = useBloomStore((s) => s.updateRoutine);
   const deleteRoutine = useBloomStore((s) => s.deleteRoutine);
   const supplements = useBloomStore((s) => s.supplements);
   const toggleSupplement = useBloomStore((s) => s.toggleSupplement);
@@ -318,6 +321,7 @@ export const HealthPage: React.FC = () => {
   const exerciseGoalMin = useBloomStore((s) => s.exerciseGoalMin);
   const addExercise = useBloomStore((s) => s.addExercise);
   const toggleExercise = useBloomStore((s) => s.toggleExercise);
+  const updateExercise = useBloomStore((s) => s.updateExercise);
   const deleteExercise = useBloomStore((s) => s.deleteExercise);
 
   const morningReminderEnabled = useBloomStore((s) => s.morningReminderEnabled);
@@ -337,6 +341,48 @@ export const HealthPage: React.FC = () => {
   // Routine Step Composer state
   const [morningStepTitle, setMorningStepTitle] = React.useState('');
   const [eveningStepTitle, setEveningStepTitle] = React.useState('');
+  const [editingRoutineId, setEditingRoutineId] = React.useState<string | null>(null);
+  const [editingRoutineTitle, setEditingRoutineTitle] = React.useState('');
+  const [editingRoutineDuration, setEditingRoutineDuration] = React.useState('');
+  const [editingExerciseId, setEditingExerciseId] = React.useState<string | null>(null);
+  const [editingExerciseTitle, setEditingExerciseTitle] = React.useState('');
+  const [editingExerciseType, setEditingExerciseType] = React.useState<ExerciseType>('Yoga & Mobility');
+  const [editingExerciseDuration, setEditingExerciseDuration] = React.useState('20');
+  const [editingExerciseIntensity, setEditingExerciseIntensity] = React.useState<'Gentle' | 'Moderate' | 'Energizing'>('Moderate');
+
+  const beginRoutineEdit = (id: string, title: string, duration: string) => {
+    setEditingRoutineId(id);
+    setEditingRoutineTitle(title);
+    setEditingRoutineDuration(duration);
+  };
+
+  const saveRoutineEdit = () => {
+    if (!editingRoutineId || !editingRoutineTitle.trim()) return;
+    updateRoutine(editingRoutineId, {
+      title: editingRoutineTitle.trim(),
+      duration: editingRoutineDuration.trim() || '5 min',
+    });
+    setEditingRoutineId(null);
+  };
+
+  const beginExerciseEdit = (exercise: { id: string; title: string; type: ExerciseType; durationMin: number; intensity: 'Gentle' | 'Moderate' | 'Energizing' }) => {
+    setEditingExerciseId(exercise.id);
+    setEditingExerciseTitle(exercise.title);
+    setEditingExerciseType(exercise.type);
+    setEditingExerciseDuration(String(exercise.durationMin));
+    setEditingExerciseIntensity(exercise.intensity);
+  };
+
+  const saveExerciseEdit = () => {
+    if (!editingExerciseId || !editingExerciseTitle.trim()) return;
+    updateExercise(editingExerciseId, {
+      title: editingExerciseTitle.trim(),
+      type: editingExerciseType,
+      durationMin: Math.max(5, Number(editingExerciseDuration) || 20),
+      intensity: editingExerciseIntensity,
+    });
+    setEditingExerciseId(null);
+  };
 
   // Add Medicine / Supplement state
   const [addingMed, setAddingMed] = React.useState(false);
@@ -345,6 +391,7 @@ export const HealthPage: React.FC = () => {
   const [medTiming, setMedTiming] = React.useState('With meal');
   const [medTime, setMedTime] = React.useState('09:00');
   const [medFreq, setMedFreq] = React.useState<ReminderFrequency>('daily');
+  const [editingSupplementId, setEditingSupplementId] = React.useState<string | null>(null);
   const [expandedMedId, setExpandedMedId] = React.useState<string | null>(null);
 
   const completedExerciseMinutes = exercises
@@ -380,7 +427,7 @@ export const HealthPage: React.FC = () => {
   const handleCreateMedicine = (e: React.FormEvent) => {
     e.preventDefault();
     if (!medName.trim()) return;
-    addSupplement({
+    const values = {
       name: medName.trim(),
       dosage: medDosage.trim() || '1 dose',
       timing: medTiming.trim() || 'Daily',
@@ -391,10 +438,27 @@ export const HealthPage: React.FC = () => {
       weekDays: [1, 4],
       dayOfMonth: 1,
       intervalDays: 2,
-    });
+    };
+    if (editingSupplementId) {
+      updateSupplementReminder(editingSupplementId, values);
+      setEditingSupplementId(null);
+    } else {
+      addSupplement(values);
+    }
     setMedName('');
     setMedDosage('');
+    setMedTiming('With meal');
     setAddingMed(false);
+  };
+
+  const beginSupplementEdit = (supplement: (typeof supplements)[number]) => {
+    setEditingSupplementId(supplement.id);
+    setMedName(supplement.name);
+    setMedDosage(supplement.dosage);
+    setMedTiming(supplement.timing);
+    setMedTime(supplement.reminderTime ?? '09:00');
+    setMedFreq(supplement.frequency ?? 'daily');
+    setAddingMed(true);
   };
   const stepsToday = useBloomStore((s) => s.stepsToday);
   const stepsGoal = useBloomStore((s) => s.stepsGoal);
@@ -1019,6 +1083,14 @@ export const HealthPage: React.FC = () => {
 
                 <button
                   type="button"
+                  onClick={() => beginExerciseEdit(ex)}
+                  aria-label={`Edit ${ex.title}`}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-400 hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => deleteExercise(ex.id)}
                   aria-label={`Remove ${ex.title}`}
                   className="rounded-full p-1.5 text-ink-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-peach-50 hover:text-peach-600 cursor-pointer"
@@ -1118,6 +1190,14 @@ export const HealthPage: React.FC = () => {
                     <span className="font-mono text-[10px] text-ink-400">{step.duration}</span>
                     <button
                       type="button"
+                      onClick={() => beginRoutineEdit(step.id, step.title, step.duration)}
+                      aria-label={`Edit ${step.title}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => deleteRoutine(step.id)}
                       aria-label={`Remove ${step.title}`}
                       className="rounded-full p-1 text-ink-400 opacity-0 group-hover:opacity-100 hover:text-peach-600 cursor-pointer"
@@ -1209,6 +1289,14 @@ export const HealthPage: React.FC = () => {
                     <span className="font-mono text-[10px] text-ink-400">{step.duration}</span>
                     <button
                       type="button"
+                      onClick={() => beginRoutineEdit(step.id, step.title, step.duration)}
+                      aria-label={`Edit ${step.title}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => deleteRoutine(step.id)}
                       aria-label={`Remove ${step.title}`}
                       className="rounded-full p-1 text-ink-400 opacity-0 group-hover:opacity-100 hover:text-peach-600 cursor-pointer"
@@ -1295,11 +1383,19 @@ export const HealthPage: React.FC = () => {
                   </select>
                 </div>
                 <div className="flex gap-1.5">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setAddingMed(false)}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setAddingMed(false);
+                      setEditingSupplementId(null);
+                    }}
+                  >
                     Cancel
                   </Button>
                   <Button type="submit" size="sm">
-                    Save Medicine
+                    {editingSupplementId ? 'Update Medicine' : 'Save Medicine'}
                   </Button>
                 </div>
               </div>
@@ -1398,6 +1494,14 @@ export const HealthPage: React.FC = () => {
                         {FREQUENCY_LABELS[freq]} ▾
                       </button>
 
+                      <button
+                        type="button"
+                        onClick={() => beginSupplementEdit(sup)}
+                        aria-label={`Edit ${sup.name}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 hover:bg-sage-100 hover:text-sage-600 cursor-pointer bloom-focus"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => deleteSupplement(sup.id)}
@@ -1558,6 +1662,93 @@ export const HealthPage: React.FC = () => {
           </div>
         </OrganicCard>
       </div>
+      <Dialog
+        open={Boolean(editingExerciseId)}
+        onOpenChange={(open) => {
+          if (!open) setEditingExerciseId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit workout</DialogTitle>
+            <DialogDescription>Update the workout details while keeping its completion status.</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveExerciseEdit();
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label htmlFor="edit-exercise-title" className="mb-1.5 block text-sm font-medium text-ink-700">Workout</label>
+              <Input id="edit-exercise-title" required value={editingExerciseTitle} onChange={(event) => setEditingExerciseTitle(event.target.value)} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="edit-exercise-type" className="mb-1.5 block text-sm font-medium text-ink-700">Type</label>
+                <select id="edit-exercise-type" value={editingExerciseType} onChange={(event) => setEditingExerciseType(event.target.value as ExerciseType)} className="h-11 w-full rounded-organic-md border border-border-subtle bg-canvas-subtle/60 px-3 text-sm text-ink-900">
+                  <option value="Yoga & Mobility">Yoga & Mobility</option>
+                  <option value="Strength">Strength</option>
+                  <option value="Cardio & Run">Cardio & Run</option>
+                  <option value="Pilates">Pilates</option>
+                  <option value="Walk & Hike">Walk & Hike</option>
+                  <option value="Sports">Sports</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="edit-exercise-duration" className="mb-1.5 block text-sm font-medium text-ink-700">Minutes</label>
+                <Input id="edit-exercise-duration" type="number" min={5} max={240} required value={editingExerciseDuration} onChange={(event) => setEditingExerciseDuration(event.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="edit-exercise-intensity" className="mb-1.5 block text-sm font-medium text-ink-700">Intensity</label>
+                <select id="edit-exercise-intensity" value={editingExerciseIntensity} onChange={(event) => setEditingExerciseIntensity(event.target.value as 'Gentle' | 'Moderate' | 'Energizing')} className="h-11 w-full rounded-organic-md border border-border-subtle bg-canvas-subtle/60 px-3 text-sm text-ink-900">
+                  <option value="Gentle">Gentle</option>
+                  <option value="Moderate">Moderate</option>
+                  <option value="Energizing">Energizing</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEditingExerciseId(null)}>Cancel</Button>
+              <Button type="submit">Save changes</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={Boolean(editingRoutineId)}
+        onOpenChange={(open) => {
+          if (!open) setEditingRoutineId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit ritual</DialogTitle>
+            <DialogDescription>Change the ritual name or how long it takes.</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveRoutineEdit();
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label htmlFor="edit-ritual-title" className="mb-1.5 block text-sm font-medium text-ink-700">Ritual</label>
+              <Input id="edit-ritual-title" required value={editingRoutineTitle} onChange={(event) => setEditingRoutineTitle(event.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="edit-ritual-duration" className="mb-1.5 block text-sm font-medium text-ink-700">Duration</label>
+              <Input id="edit-ritual-duration" required value={editingRoutineDuration} onChange={(event) => setEditingRoutineDuration(event.target.value)} />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEditingRoutineId(null)}>Cancel</Button>
+              <Button type="submit">Save changes</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </motion.div>
   );
 };

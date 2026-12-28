@@ -15,6 +15,7 @@ import {
   Sprout,
   Sun,
   Timer,
+  UserRound,
   Volume2,
   VolumeX,
   Wallet,
@@ -236,6 +237,22 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
                     : 'bg-amber-400/80'
                 )}
               />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRoute('profile')}
+              aria-label="Open profile and password settings"
+              aria-current={activeRoute === 'profile' ? 'page' : undefined}
+              title="Profile & security"
+              className={cn(
+                'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer bloom-focus',
+                activeRoute === 'profile'
+                  ? 'bg-sage-100 text-sage-700'
+                  : 'text-ink-500 hover:bg-canvas-subtle hover:text-ink-900'
+              )}
+            >
+              <UserRound className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <button
