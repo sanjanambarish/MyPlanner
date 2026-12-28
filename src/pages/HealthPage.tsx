@@ -12,9 +12,7 @@ import {
 import {
   BedDouble,
   Bell,
-  BellRing,
   Check,
-  Clock,
   Droplets,
   Dumbbell,
   Footprints,
@@ -35,11 +33,7 @@ import {
   type MoodState,
   type SleepQuality,
 } from '@/store/useBloomStore';
-import {
-  requestAndSubscribePush,
-  triggerBackgroundPushTest,
-  type ReminderFrequency,
-} from '@/lib/notifications';
+import { type ReminderFrequency } from '@/lib/notifications';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { Input, PebbleBadge, Slider, Switch } from '@/components/ui/Inputs';
 import { cn } from '@/lib/utils';
@@ -126,7 +120,9 @@ const LiquidWaterVessel: React.FC<{ waterMl: number; goalMl: number }> = ({
   goalMl,
 }) => {
   const clipId = React.useId();
-  const fillPercent = Math.max(0, Math.min(100, (waterMl / goalMl) * 100));
+  const fillPercent =
+    goalMl > 0 ? Math.max(0, Math.min(100, (waterMl / goalMl) * 100)) : 0;
+  const hasWater = waterMl > 0 && fillPercent > 0;
   const liquidTopY = 190 - (fillPercent / 100) * 166;
 
   return (
@@ -159,7 +155,8 @@ const LiquidWaterVessel: React.FC<{ waterMl: number; goalMl: number }> = ({
         <g clipPath={`url(#${clipId})`}>
           {/* Back subtle wave */}
           <motion.g
-            animate={{ y: liquidTopY - 4 }}
+            initial={false}
+            animate={{ y: liquidTopY - 4, opacity: hasWater ? 1 : 0 }}
             transition={{ duration: 0.9, ease: EASE_ORGANIC }}
           >
             <motion.path
@@ -173,7 +170,8 @@ const LiquidWaterVessel: React.FC<{ waterMl: number; goalMl: number }> = ({
 
           {/* Primary foreground wave */}
           <motion.g
-            animate={{ y: liquidTopY }}
+            initial={false}
+            animate={{ y: liquidTopY, opacity: hasWater ? 1 : 0 }}
             transition={{ duration: 0.85, ease: EASE_ORGANIC }}
           >
             <motion.path
@@ -324,14 +322,6 @@ export const HealthPage: React.FC = () => {
   const updateExercise = useBloomStore((s) => s.updateExercise);
   const deleteExercise = useBloomStore((s) => s.deleteExercise);
 
-  const morningReminderEnabled = useBloomStore((s) => s.morningReminderEnabled);
-  const morningReminderTime = useBloomStore((s) => s.morningReminderTime);
-  const updateMorningReminder = useBloomStore((s) => s.updateMorningReminder);
-  const notificationsGranted = useBloomStore((s) => s.notificationsGranted);
-  const backgroundPushConnected = useBloomStore((s) => s.backgroundPushConnected);
-  const setNotificationStatus = useBloomStore((s) => s.setNotificationStatus);
-  const pushToast = useBloomStore((s) => s.pushToast);
-
   // Exercise Composer state
   const [exTitle, setExTitle] = React.useState('');
   const [exType, setExType] = React.useState<ExerciseType>('Yoga & Mobility');
@@ -398,20 +388,6 @@ export const HealthPage: React.FC = () => {
     .filter((e) => e.completed)
     .reduce((acc, e) => acc + e.durationMin, 0);
 
-  const handleEnableNotifications = async () => {
-    const res = await requestAndSubscribePush();
-    setNotificationStatus(res.granted, res.backgroundPushConnected);
-    if (res.granted) {
-      pushToast({
-        title: res.backgroundPushConnected
-          ? 'Background Closed-App Push Enabled!'
-          : 'OS Notifications Enabled!',
-        subtitle: 'Your 7:30 AM check-in, medication & task reminders are active.',
-        tone: 'sage',
-      });
-    }
-  };
-
   const handleCreateExercise = (e: React.FormEvent) => {
     e.preventDefault();
     if (!exTitle.trim()) return;
@@ -471,6 +447,9 @@ export const HealthPage: React.FC = () => {
   const sleepWeekHistory = useBloomStore((s) => s.sleepWeekHistory);
   const updateSleep = useBloomStore((s) => s.updateSleep);
   const logTonightSleep = useBloomStore((s) => s.logTonightSleep);
+  const loggedSleepNights = sleepWeekHistory.filter(
+    (night) => night.logged !== false && night.hours > 0
+  );
 
   const morningRoutines = routines.filter((r) => r.period === 'morning');
   const eveningRoutines = routines.filter((r) => r.period === 'evening');
@@ -505,75 +484,6 @@ export const HealthPage: React.FC = () => {
           <Sparkles className="h-3.5 w-3.5" /> Encouragement always · Never guilt
         </PebbleBadge>
       </div>
-
-      {/* Daily 7:30 AM Morning Check-In & Closed-App Notification Bar */}
-      <OrganicCard className="border-sage-200/80 bg-gradient-to-r from-sage-50/85 via-canvas-card to-amber-50/55">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sage-500 text-white shadow-bloom-xs">
-              <BellRing className="h-5 w-5" />
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-serif text-lg font-medium text-ink-900">
-                  Daily Morning Notification & Closed-App Reminders
-                </h2>
-                <PebbleBadge tone={notificationsGranted ? 'sage' : 'amber'}>
-                  {backgroundPushConnected
-                    ? '✓ Active Even When Closed'
-                    : notificationsGranted
-                    ? '✓ Browser Alerts On'
-                    : 'Permission Needed'}
-                </PebbleBadge>
-              </div>
-              <p className="mt-0.5 text-xs text-ink-500">
-                Every morning at{' '}
-                <strong className="font-mono text-ink-800">{morningReminderTime}</strong>, Pip sends
-                an OS notification reminding you to plant today’s tasks & update your sleep—plus all medicine & task alarms.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2 rounded-full border border-border-subtle bg-canvas-card px-3 py-1.5">
-              <Clock className="h-3.5 w-3.5 text-sage-600" />
-              <input
-                type="time"
-                value={morningReminderTime}
-                aria-label="Daily morning check-in notification time"
-                onChange={(e) => updateMorningReminder({ time: e.target.value })}
-                className="bg-transparent font-mono text-xs font-semibold text-ink-900 focus:outline-none cursor-pointer"
-              />
-              <Switch
-                checked={morningReminderEnabled}
-                onCheckedChange={(v) => updateMorningReminder({ enabled: v })}
-                aria-label="Toggle daily morning reminder"
-              />
-            </div>
-
-            {!notificationsGranted ? (
-              <Button size="sm" onClick={handleEnableNotifications}>
-                <Bell className="h-3.5 w-3.5" /> Enable Closed-App Notifications
-              </Button>
-            ) : (
-              <Button
-                variant="soft"
-                size="sm"
-                onClick={async () => {
-                  await triggerBackgroundPushTest(5);
-                  pushToast({
-                    title: 'Test Push Scheduled in 5 Seconds!',
-                    subtitle: 'You can even minimize or close the tab—watch your OS notification arrive!',
-                    tone: 'sage',
-                  });
-                }}
-              >
-                <BellRing className="h-3.5 w-3.5 text-sage-600" /> Test Push (5s)
-              </Button>
-            )}
-          </div>
-        </div>
-      </OrganicCard>
 
       {/* Top Row: Interactive Water Vessel + Morphing Mood & Energy + Movement Chart */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -867,6 +777,10 @@ export const HealthPage: React.FC = () => {
               </div>
             </div>
 
+            <p className="text-[11px] text-ink-400">
+              Sleep duration updates automatically from bedtime to wake time, including overnight sleep.
+            </p>
+
             <div className="space-y-2">
               <span className="block text-xs font-medium text-ink-700">How rest felt</span>
               <div className="grid grid-cols-2 gap-2">
@@ -901,8 +815,11 @@ export const HealthPage: React.FC = () => {
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-ink-700">7-Night Rest Rhythm</span>
               <span className="font-mono text-ink-400">
-                {sleepWeekHistory.length > 0
-                  ? `Avg ${(sleepWeekHistory.reduce((acc, night) => acc + night.hours, 0) / sleepWeekHistory.length).toFixed(1)}h`
+                {loggedSleepNights.length > 0
+                  ? `Avg ${(
+                      loggedSleepNights.reduce((acc, night) => acc + night.hours, 0) /
+                      loggedSleepNights.length
+                    ).toFixed(1)}h`
                   : 'No nights logged'}
               </span>
             </div>

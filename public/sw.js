@@ -47,6 +47,8 @@ self.addEventListener('push', (event) => {
     badge: '/penguin-companion.jpg',
     tag: payload.tag || `bloom-${Date.now()}`,
     renotify: true,
+    silent: false,
+    vibrate: [180, 90, 180],
     requireInteraction: Boolean(payload.requireInteraction),
     data: { url: payload.url || '/', route: payload.route || 'today' },
     actions: [
@@ -69,6 +71,8 @@ self.addEventListener('message', (event) => {
         badge: '/penguin-companion.jpg',
         tag: tag || `bloom-local-${Date.now()}`,
         renotify: true,
+        silent: false,
+        vibrate: [180, 90, 180],
         data: { url: '/', route: route || 'today' },
       })
     );

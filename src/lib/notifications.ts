@@ -210,6 +210,7 @@ export async function showLocalOsNotification(
   new Notification(title, {
     body,
     icon: '/penguin-companion.jpg',
+    silent: false,
   });
 }
 

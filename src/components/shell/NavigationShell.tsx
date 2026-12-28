@@ -2,6 +2,8 @@ import * as React from 'react';
 import { motion } from 'framer-motion';
 import {
   BookOpen,
+  Bell,
+  BellRing,
   CalendarDays,
   Cloud,
   Compass,
@@ -26,6 +28,10 @@ import { KawaiiAvocadoLogo } from './AvocadoStationeryArt';
 import { KawaiiCapybaraLogo } from './CapybaraStationeryArt';
 import { cn } from '@/lib/utils';
 import { SPRING_TACTILE } from '@/lib/motion';
+import { requestAndSubscribePush, triggerBackgroundPushTest } from '@/lib/notifications';
+import { Button } from '@/components/ui/Button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { PebbleBadge, Switch } from '@/components/ui/Inputs';
 
 interface NavItem {
   id: BloomRoute;
@@ -62,10 +68,58 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
   const setCloudModalOpen = useBloomStore((s) => s.setCloudModalOpen);
   const cloudUserId = useBloomStore((s) => s.cloudUserId);
   const cloudSyncStatus = useBloomStore((s) => s.cloudSyncStatus);
+  const notificationsGranted = useBloomStore((s) => s.notificationsGranted);
+  const backgroundPushConnected = useBloomStore((s) => s.backgroundPushConnected);
+  const morningReminderEnabled = useBloomStore((s) => s.morningReminderEnabled);
+  const morningReminderTime = useBloomStore((s) => s.morningReminderTime);
+  const updateMorningReminder = useBloomStore((s) => s.updateMorningReminder);
+  const setNotificationStatus = useBloomStore((s) => s.setNotificationStatus);
+  const pushToast = useBloomStore((s) => s.pushToast);
   const [moreOpen, setMoreOpen] = React.useState(false);
+  const [notificationSettingsOpen, setNotificationSettingsOpen] = React.useState(false);
+  const [enablingNotifications, setEnablingNotifications] = React.useState(false);
 
   const isFocusImmersion = activeRoute === 'focus';
   const secondaryNavItems = NAV_ITEMS.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.id));
+
+  const enableNotifications = async () => {
+    setEnablingNotifications(true);
+    try {
+      const result = await requestAndSubscribePush();
+      setNotificationStatus(result.granted, result.backgroundPushConnected);
+      pushToast({
+        title: result.granted
+          ? result.backgroundPushConnected
+            ? 'Background notifications enabled'
+            : 'Browser notifications enabled'
+          : 'Notifications were not enabled',
+        subtitle: result.granted
+          ? 'Reminder alerts are ready for this device.'
+          : 'Allow notifications in your browser’s site settings, then try again.',
+        tone: result.granted ? 'sage' : 'peach',
+      });
+    } catch (error) {
+      console.error('Could not enable Bloomday notifications.', error);
+      pushToast({
+        title: 'Could not enable notifications',
+        subtitle: 'Please check your browser permission and try again.',
+        tone: 'peach',
+      });
+    } finally {
+      setEnablingNotifications(false);
+    }
+  };
+
+  const sendTestNotification = async () => {
+    const sent = await triggerBackgroundPushTest(5);
+    pushToast({
+      title: 'Test reminder queued',
+      subtitle: sent
+        ? 'It should arrive in about five seconds.'
+        : 'A local alert is scheduled; background delivery may not be configured.',
+      tone: 'sage',
+    });
+  };
 
   // Global keyboard shortcuts (Cmd/Ctrl+K, 1..7 navigation, Cmd/Ctrl+J companion)
   React.useEffect(() => {
@@ -145,7 +199,7 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
                   <Compass className="h-4 w-4" />
                 </span>
               )}
-              <span className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-ink-900">
+              <span className="hidden font-serif text-lg sm:inline sm:text-xl font-semibold tracking-tight text-ink-900">
                 Bloomday
               </span>
             </button>
@@ -207,6 +261,29 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
               <kbd className="hidden sm:inline rounded bg-canvas-card px-1.5 py-0.5 font-mono text-[10px] text-ink-400 border border-border-subtle">
                 ⌘K
               </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNotificationSettingsOpen(true)}
+              aria-label="Open notification settings"
+              aria-haspopup="dialog"
+              title={notificationsGranted ? 'Notification settings' : 'Enable notifications'}
+              className={cn(
+                'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer bloom-focus',
+                notificationsGranted
+                  ? 'text-sage-700 hover:bg-sage-50'
+                  : 'text-ink-500 hover:bg-canvas-subtle hover:text-ink-900'
+              )}
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-canvas-card',
+                  notificationsGranted ? 'bg-sage-500' : 'bg-amber-400'
+                )}
+              />
             </button>
 
             <button
@@ -314,6 +391,86 @@ export const NavigationShell: React.FC<{ children: React.ReactNode }> = ({ child
       >
         {children}
       </main>
+
+      <Dialog open={notificationSettingsOpen} onOpenChange={setNotificationSettingsOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <BellRing className="h-5 w-5 text-sage-600" aria-hidden="true" />
+              <DialogTitle>Reminder notifications</DialogTitle>
+            </div>
+            <DialogDescription>
+              Manage reminders from anywhere in Bloomday. Alerts while the app is open can play a
+              chime; background sound follows your browser and device notification settings.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3 rounded-organic-md border border-border-subtle bg-canvas-subtle/50 p-3">
+              <div>
+                <p className="text-sm font-medium text-ink-900">Notification access</p>
+                <p className="mt-0.5 text-xs text-ink-500">
+                  {backgroundPushConnected
+                    ? 'Background delivery is connected.'
+                    : notificationsGranted
+                      ? 'Browser alerts are allowed on this device.'
+                      : 'Permission is needed for reminders.'}
+                </p>
+              </div>
+              <PebbleBadge tone={notificationsGranted ? 'sage' : 'amber'}>
+                {backgroundPushConnected ? 'Connected' : notificationsGranted ? 'Allowed' : 'Off'}
+              </PebbleBadge>
+            </div>
+
+            {!notificationsGranted ? (
+              <Button
+                type="button"
+                onClick={enableNotifications}
+                disabled={enablingNotifications}
+                className="w-full"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                {enablingNotifications ? 'Enabling…' : 'Enable notifications'}
+              </Button>
+            ) : (
+              <Button type="button" variant="soft" onClick={sendTestNotification} className="w-full">
+                <BellRing className="h-4 w-4" aria-hidden="true" />
+                Send a test reminder
+              </Button>
+            )}
+
+            <div className="flex items-center justify-between gap-3 rounded-organic-md border border-border-subtle bg-canvas-card p-3">
+              <div>
+                <p className="text-sm font-medium text-ink-900">Morning check-in</p>
+                <p className="mt-0.5 text-xs text-ink-500">A daily nudge to plan and log sleep.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="sr-only" htmlFor="global-morning-reminder-time">
+                  Morning reminder time
+                </label>
+                <input
+                  id="global-morning-reminder-time"
+                  type="time"
+                  value={morningReminderTime}
+                  onChange={(event) => updateMorningReminder({ time: event.target.value })}
+                  className="h-9 rounded-organic-sm border border-border-subtle bg-canvas-subtle px-2 font-mono text-xs text-ink-900"
+                />
+                <Switch
+                  checked={morningReminderEnabled}
+                  onCheckedChange={(enabled) => updateMorningReminder({ enabled })}
+                  aria-label="Toggle morning check-in reminder"
+                />
+              </div>
+            </div>
+
+            {!notificationsGranted && typeof Notification !== 'undefined' && Notification.permission === 'denied' ? (
+              <p className="text-xs text-peach-700">
+                Notifications are blocked by your browser. Change this site’s permission in browser settings.
+              </p>
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Mobile & Tablet Floating Bottom Dock */}
       <nav

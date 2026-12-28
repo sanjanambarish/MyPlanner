@@ -96,6 +96,7 @@ export interface BloomTask {
   timeHint?: string;
   dueDate?: string; // YYYY-MM-DD
   createdAt?: string; // YYYY-MM-DD for weekly/monthly analysis export
+  completedDates?: string[]; // YYYY-MM-DD completion history for daily rollover
   reminderEnabled?: boolean;
   reminderTime?: string; // "HH:MM" 24h
   linkedGoalId?: string;
@@ -266,6 +267,7 @@ interface BloomState {
   companionOpen: boolean;
   commandOpen: boolean;
   todayIntention: string;
+  lastDailyLogDate: string;
 
   // Core Life Data
   tasks: BloomTask[];
@@ -282,7 +284,7 @@ interface BloomState {
   sleepBedtime: string;
   sleepWakeTime: string;
   sleepQuality: SleepQuality | null;
-  sleepWeekHistory: { day: string; hours: number }[];
+  sleepWeekHistory: { day: string; hours: number; logged?: boolean }[];
   exercises: ExerciseItem[];
   exerciseGoalMin: number;
   routines: RoutineStep[];
@@ -329,6 +331,7 @@ interface BloomState {
   updateHabit: (id: string, patch: Partial<Omit<BloomHabit, 'id' | 'completedToday' | 'weekHistory' | 'monthlyCompletedDays'>>) => void;
   updateRoutine: (id: string, patch: Partial<Omit<RoutineStep, 'id' | 'completed'>>) => void;
   resetAccountData: () => void;
+  rolloverDailyLogs: () => void;
   setTheme: (theme: ThemeId) => void;
   toggleTheme: () => void;
   setWallpaperId: (wallpaperId: string) => void;
@@ -587,6 +590,32 @@ const EMPTY_USER_DATA: Pick<
   focusSessionsCompleted: 0,
 };
 
+const getLocalDateKey = (date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const getPreviousLocalDateKey = () => {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return getLocalDateKey(yesterday);
+};
+
+const getDateOrdinal = (dateKey: string) => {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
+};
+
+const calculateSleepHours = (bedtime: string, wakeTime: string) => {
+  const parseMinutes = (time: string) => {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  };
+  const bedMinutes = parseMinutes(bedtime);
+  const wakeMinutes = parseMinutes(wakeTime);
+  if (bedMinutes === null || wakeMinutes === null) return null;
+  const durationMinutes = (wakeMinutes - bedMinutes + 1_440) % 1_440;
+  return Number((durationMinutes / 60).toFixed(1));
+};
+
 export const useBloomStore = create<BloomState>()(
   persist(
     (set, get) => {
@@ -605,6 +634,7 @@ export const useBloomStore = create<BloomState>()(
       companionOpen: false,
       commandOpen: false,
       todayIntention: 'Move with quiet clarity and leave breathing room between blocks.',
+      lastDailyLogDate: getLocalDateKey(),
 
       tasks: [
         {
@@ -1296,6 +1326,7 @@ export const useBloomStore = create<BloomState>()(
         set((state) => ({
           ...state,
           ...EMPTY_USER_DATA,
+          lastDailyLogDate: getLocalDateKey(),
           waterGoalMl: 2250,
           stepsGoal: 8500,
           sleepGoalHours: 8,
@@ -1322,6 +1353,49 @@ export const useBloomStore = create<BloomState>()(
           xpFlights: [],
           toasts: [],
         })),
+      rolloverDailyLogs: () => {
+        const state = get();
+        const today = getLocalDateKey();
+        if (state.lastDailyLogDate === today) return;
+
+        const todayOrdinal = getDateOrdinal(today);
+        const lastOrdinal = getDateOrdinal(state.lastDailyLogDate);
+        const elapsed = Number.isFinite(lastOrdinal)
+          ? Math.max(1, todayOrdinal - lastOrdinal)
+          : 1;
+        const daysToShift = Math.min(elapsed, 7);
+        set((current) => ({
+          lastDailyLogDate: today,
+          todayIntention: '',
+          tasks: current.tasks.map((task) => ({ ...task, completed: false })),
+          habits: current.habits.map((habit) => {
+            const history = [
+              ...Array(Math.max(0, 7 - habit.weekHistory.length)).fill(false),
+              ...habit.weekHistory,
+            ].slice(-7);
+            return {
+              ...habit,
+              completedToday: false,
+              weekHistory: [
+                ...history.slice(daysToShift),
+                ...Array(daysToShift).fill(false),
+              ].slice(-7),
+            };
+          }),
+          events: current.events.map((event) => ({
+            ...event,
+            dayOffset: event.dayOffset - elapsed,
+          })),
+          waterMl: 0,
+          mood: null,
+          energyLevel: null,
+          stepsToday: 0,
+          exercises: current.exercises.map((exercise) => ({ ...exercise, completed: false })),
+          routines: current.routines.map((routine) => ({ ...routine, completed: false })),
+          supplements: current.supplements.map((supplement) => ({ ...supplement, taken: false })),
+          focusSessionsCompleted: 0,
+        }));
+      },
       setTheme: (theme) => {
         const def = THEME_REGISTRY[theme];
         const defaultWp = def.wallpapers[0]?.id ?? 'none';
@@ -1641,8 +1715,19 @@ export const useBloomStore = create<BloomState>()(
         if (!target) return;
 
         const completing = !target.completed;
+        const today = getLocalDateKey();
         set((s) => ({
-          tasks: s.tasks.map((t) => (t.id === id ? { ...t, completed: completing } : t)),
+          tasks: s.tasks.map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  completed: completing,
+                  completedDates: completing
+                    ? Array.from(new Set([...(t.completedDates ?? []), today]))
+                    : (t.completedDates ?? []).filter((date) => date !== today),
+                }
+              : t
+          ),
           goals: target.linkedGoalId
             ? s.goals.map((g) =>
                 g.id === target.linkedGoalId
@@ -1672,6 +1757,7 @@ export const useBloomStore = create<BloomState>()(
           id: `t-${Date.now()}`,
           createdAt: task.createdAt || `${yyyy}-${mm}-${dd}`,
           completed: false,
+          completedDates: task.completedDates ?? [],
           xp: task.essential ? 35 : 20,
         };
         set((s) => ({ tasks: [newTask, ...s.tasks] }));
@@ -2030,20 +2116,33 @@ export const useBloomStore = create<BloomState>()(
         set((s) => ({ stepsToday: Math.max(0, s.stepsToday + steps) })),
 
       updateSleep: (patch) =>
-        set((s) => ({
-          ...s,
-          ...patch,
-        })),
+        set((state) => {
+          const nextBedtime = patch.sleepBedtime ?? state.sleepBedtime;
+          const nextWakeTime = patch.sleepWakeTime ?? state.sleepWakeTime;
+          const hasTimeChange = 'sleepBedtime' in patch || 'sleepWakeTime' in patch;
+          const calculatedHours = hasTimeChange
+            ? calculateSleepHours(nextBedtime, nextWakeTime)
+            : null;
+          return {
+            ...patch,
+            ...(calculatedHours !== null ? { sleepHours: calculatedHours } : {}),
+          };
+        }),
 
       logTonightSleep: (origin) => {
         const state = get();
-        const updatedHistory = [...state.sleepWeekHistory];
-        if (updatedHistory.length > 0) {
-          updatedHistory[updatedHistory.length - 1] = {
-            ...updatedHistory[updatedHistory.length - 1],
-            hours: state.sleepHours,
-          };
-        }
+        const weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        const currentDayIndex = (new Date().getDay() + 6) % 7;
+        const updatedHistory = Array.from({ length: 7 }, (_, index) => ({
+          day: weekdayLabels[index],
+          hours: state.sleepWeekHistory[index]?.hours ?? 0,
+          logged: state.sleepWeekHistory[index]?.logged ?? (state.sleepWeekHistory[index]?.hours ?? 0) > 0,
+        }));
+        updatedHistory[currentDayIndex] = {
+          day: weekdayLabels[currentDayIndex],
+          hours: state.sleepHours,
+          logged: true,
+        };
         set({ sleepWeekHistory: updatedHistory });
         soundscape.playChime('bloom', state.soundEnabled);
         get().awardXp(20, origin, `${state.sleepHours}h restful sleep logged`);
@@ -2403,7 +2502,7 @@ export const useBloomStore = create<BloomState>()(
     },
     {
       name: 'bloomday-sanctuary-v1',
-      version: 8,
+      version: 9,
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState as Record<string, unknown>) || {};
         if (version < 4) {
@@ -2535,6 +2634,17 @@ export const useBloomStore = create<BloomState>()(
           if (state.noSpendTarget === 15) state.noSpendTarget = 0;
           state.journalEntries = Array.isArray(state.journalEntries) ? state.journalEntries : [];
         }
+        if (version < 9) {
+          const previousDate = getPreviousLocalDateKey();
+          state.lastDailyLogDate = previousDate;
+          if (Array.isArray(state.tasks)) {
+            state.tasks = (state.tasks as BloomTask[]).map((task) => ({
+              ...task,
+              completedDates:
+                task.completedDates ?? (task.completed ? [previousDate] : []),
+            }));
+          }
+        }
         return state;
       },
       partialize: (state) => ({
@@ -2547,6 +2657,7 @@ export const useBloomStore = create<BloomState>()(
         highContrast: state.highContrast,
         soundEnabled: state.soundEnabled,
         todayIntention: state.todayIntention,
+        lastDailyLogDate: state.lastDailyLogDate,
         tasks: state.tasks,
         habits: state.habits,
         events: state.events,
@@ -2583,6 +2694,13 @@ export const useBloomStore = create<BloomState>()(
         moneyTransactions: state.moneyTransactions,
         focusSessionsCompleted: state.focusSessionsCompleted,
       }),
+      onRehydrateStorage: () => (state, error) => {
+        if (error) {
+          console.error('Bloomday daily logs could not be restored.', error);
+          return;
+        }
+        state?.rolloverDailyLogs();
+      },
     }
   )
 );

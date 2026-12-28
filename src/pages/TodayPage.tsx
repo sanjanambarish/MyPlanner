@@ -441,6 +441,7 @@ export const TodayPage: React.FC = () => {
   const routines = useBloomStore((s) => s.routines);
   const toggleHabit = useBloomStore((s) => s.toggleHabit);
   const addHabit = useBloomStore((s) => s.addHabit);
+  const updateHabit = useBloomStore((s) => s.updateHabit);
   const deleteHabit = useBloomStore((s) => s.deleteHabit);
 
   const events = useBloomStore((s) => s.events);
@@ -504,10 +505,15 @@ export const TodayPage: React.FC = () => {
   const [newRootTitle, setNewRootTitle] = React.useState('');
   const [newRootCategory, setNewRootCategory] = React.useState<CategoryTone>('ritual');
   const [newRootCue, setNewRootCue] = React.useState('');
+  const [editingRootId, setEditingRootId] = React.useState<string | null>(null);
+  const [editRootTitle, setEditRootTitle] = React.useState('');
+  const [editRootCategory, setEditRootCategory] = React.useState<CategoryTone>('ritual');
+  const [editRootCue, setEditRootCue] = React.useState('');
 
   const greetingInfo = getTimeGreeting(userName);
   const daysInThisMonth = getDaysInMonth(new Date());
   const todayISO = format(new Date(), 'yyyy-MM-dd');
+  const currentMonthKey = format(new Date(), 'yyyy-MM');
   const moodStorageKey = `bloomday-mood-checkin:${cloudUserId ?? 'device'}`;
   const moodHandledKey = `${cloudUserId ?? 'device'}:${todayISO}`;
 
@@ -650,22 +656,32 @@ export const TodayPage: React.FC = () => {
 
   // Tasks filtered for Weekly or Monthly Analysis Export
   const analysisTasks = React.useMemo(() => {
-    return tasks.filter((t) => {
-      const taskDateStr = t.createdAt || todayISO;
+    const isInAnalysisPeriod = (dateStr: string) => {
       if (analysisRangeType === 'all') return true;
-      if (analysisRangeType === 'month') {
-        return taskDateStr.startsWith(selectedMonthStr);
-      }
-      // 'week': 7-day window starting from selectedWeekStart
+      if (analysisRangeType === 'month') return dateStr.startsWith(selectedMonthStr);
       try {
-        const d = parseISO(taskDateStr);
+        const date = parseISO(dateStr);
         const start = parseISO(selectedWeekStart);
         const end = addDays(start, 6);
-        return isWithinInterval(d, { start, end });
+        return isWithinInterval(date, { start, end });
       } catch {
         return true;
       }
-    });
+    };
+
+    return tasks
+      .filter((t) => {
+        const taskDateStr = t.createdAt || todayISO;
+        return isInAnalysisPeriod(taskDateStr);
+      })
+      .map((task) => ({
+        ...task,
+        completed:
+          (task.completedDates ?? []).some(isInAnalysisPeriod) ||
+          ((task.completedDates?.length ?? 0) === 0 &&
+            task.completed &&
+            isInAnalysisPeriod(todayISO)),
+      }));
   }, [tasks, analysisRangeType, selectedMonthStr, selectedWeekStart, todayISO]);
 
   const analysisPeriodLabel = React.useMemo(() => {
@@ -896,6 +912,24 @@ export const TodayPage: React.FC = () => {
     setNewRootTitle('');
     setNewRootCue('');
     setAddingRootOpen(false);
+  };
+
+  const beginRootEdit = (habit: (typeof habits)[number]) => {
+    setEditingRootId(habit.id);
+    setEditRootTitle(habit.title);
+    setEditRootCategory(habit.category);
+    setEditRootCue(habit.cue);
+  };
+
+  const handleSaveRootEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRootId || !editRootTitle.trim()) return;
+    updateHabit(editingRootId, {
+      title: editRootTitle.trim(),
+      category: editRootCategory,
+      cue: editRootCue.trim() || 'Daily gentle cue',
+    });
+    setEditingRootId(null);
   };
 
   const handleStartFocus = (taskId: string) => {
@@ -1616,7 +1650,10 @@ export const TodayPage: React.FC = () => {
                 </div>
               ) : null}
               {habits.map((habit) => {
-                const monthlyCount = (habit.monthlyCompletedDays ?? []).length;
+                const monthlyCount =
+                  !habit.monthKey || habit.monthKey === currentMonthKey
+                    ? (habit.monthlyCompletedDays ?? []).length
+                    : 0;
                 return (
                   <div
                     key={habit.id}
@@ -1659,17 +1696,28 @@ export const TodayPage: React.FC = () => {
                         </span>
                       </button>
 
-                      {managingRoots ? (
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => deleteHabit(habit.id)}
-                          aria-label={`Remove ${habit.title}`}
-                          title="Remove root"
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-peach-50 text-peach-600 hover:bg-peach-100 cursor-pointer"
+                          onClick={() => beginRootEdit(habit)}
+                          aria-label={`Edit ${habit.title}`}
+                          title="Edit Daily Root"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-sage-100 hover:text-sage-700 cursor-pointer bloom-focus"
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
-                      ) : null}
+                        {managingRoots ? (
+                          <button
+                            type="button"
+                            onClick={() => deleteHabit(habit.id)}
+                            aria-label={`Remove ${habit.title}`}
+                            title="Remove root"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-peach-50 text-peach-600 hover:bg-peach-100 cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
 
                     {/* 7-Day Pebble Rhythm + Monthly Count */}
@@ -1706,6 +1754,66 @@ export const TodayPage: React.FC = () => {
           </OrganicCard>
         </div>
       </div>
+
+      <Dialog
+        open={Boolean(editingRootId)}
+        onOpenChange={(open) => {
+          if (!open) setEditingRootId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Daily Root</DialogTitle>
+            <DialogDescription>Change the root’s name, category, or daily cue.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveRootEdit} className="space-y-4">
+            <div>
+              <label htmlFor="edit-root-title" className="mb-1.5 block text-sm font-medium text-ink-700">
+                Name
+              </label>
+              <Input
+                id="edit-root-title"
+                required
+                value={editRootTitle}
+                onChange={(e) => setEditRootTitle(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="edit-root-category" className="mb-1.5 block text-sm font-medium text-ink-700">
+                  Category
+                </label>
+                <select
+                  id="edit-root-category"
+                  value={editRootCategory}
+                  onChange={(e) => setEditRootCategory(e.target.value as CategoryTone)}
+                  className="h-11 w-full rounded-organic-md border border-border-subtle bg-canvas-subtle/60 px-3 text-sm text-ink-900"
+                >
+                  {Object.entries(CATEGORY_META).map(([value, meta]) => (
+                    <option key={value} value={value}>{meta.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="edit-root-cue" className="mb-1.5 block text-sm font-medium text-ink-700">
+                  Daily cue
+                </label>
+                <Input
+                  id="edit-root-cue"
+                  value={editRootCue}
+                  onChange={(e) => setEditRootCue(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEditingRootId(null)}>
+                Cancel
+              </Button>
+              <Button type="submit">Save changes</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={Boolean(editingTask)}

@@ -63,6 +63,20 @@ const AppContent: React.FC = () => {
   const activeRoute = useBloomStore((s) => s.activeRoute);
   const theme = useBloomStore((s) => s.theme);
   const highContrast = useBloomStore((s) => s.highContrast);
+  const rolloverDailyLogs = useBloomStore((s) => s.rolloverDailyLogs);
+
+  React.useEffect(() => {
+    const refreshDailyLogs = () => rolloverDailyLogs();
+    refreshDailyLogs();
+    const timer = window.setInterval(refreshDailyLogs, 60_000);
+    window.addEventListener('focus', refreshDailyLogs);
+    document.addEventListener('visibilitychange', refreshDailyLogs);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshDailyLogs);
+      document.removeEventListener('visibilitychange', refreshDailyLogs);
+    };
+  }, [rolloverDailyLogs]);
 
   // Sync active Multi-Theme tokens (avocado / linen / dusk / future themes) & High-Contrast on <html>
   React.useEffect(() => {
