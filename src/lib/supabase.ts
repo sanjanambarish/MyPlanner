@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { useBloomStore } from '@/store/useBloomStore';
+import { normalizeTaskDates, useBloomStore } from '@/store/useBloomStore';
 import type { UnifiedReminderSchedule } from '@/lib/notifications';
 
 export const SUPABASE_URL =
@@ -310,7 +310,11 @@ export async function pullBloomStateFromCloud(
     typeof data.state_snapshot === 'object' &&
     Object.keys(data.state_snapshot as Record<string, unknown>).length > 0
   ) {
-    useBloomStore.setState(data.state_snapshot as Partial<ReturnType<typeof useBloomStore.getState>>);
+    const snapshot = data.state_snapshot as Partial<ReturnType<typeof useBloomStore.getState>>;
+    useBloomStore.setState({
+      ...snapshot,
+      ...(Array.isArray(snapshot.tasks) ? { tasks: normalizeTaskDates(snapshot.tasks) } : {}),
+    });
     return 'pulled';
   }
 

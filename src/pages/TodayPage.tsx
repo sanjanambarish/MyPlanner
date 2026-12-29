@@ -2,6 +2,7 @@ import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   addDays,
+  addMonths,
   endOfMonth,
   format,
   getDaysInMonth,
@@ -14,8 +15,11 @@ import {
 import {
   ArrowUpRight,
   Bell,
+  CalendarDays,
   CalendarClock,
   Check,
+  ChevronLeft,
+  ChevronRight,
   CircleDot,
   Compass,
   Download,
@@ -99,6 +103,7 @@ const TaskRow: React.FC<{
   onSetReminder: (id: string, enabled: boolean, time?: string) => void;
   onEdit: (task: BloomTask) => void;
   onDelete: (id: string) => void;
+  readOnly?: boolean;
 }> = React.memo(
   ({
     task,
@@ -109,6 +114,7 @@ const TaskRow: React.FC<{
     onSetReminder,
     onEdit,
     onDelete,
+    readOnly = false,
   }) => {
     const [rippleKey, setRippleKey] = React.useState<number | null>(null);
     const [ripplePosition, setRipplePosition] = React.useState({ x: 0, y: 0 });
@@ -124,7 +130,7 @@ const TaskRow: React.FC<{
           : format(dueDate, 'MMM d')
         : task.dueDate
       : null;
-    const reminderControl = !task.completed ? (
+    const reminderControl = !readOnly && !task.completed ? (
       editingAlarm ? (
         <span className="inline-flex min-h-11 items-center gap-1 rounded-full border border-sage-400 bg-sage-50 px-2 sm:min-h-8">
           <Bell className="h-3 w-3 text-sage-600" aria-hidden="true" />
@@ -199,6 +205,7 @@ const TaskRow: React.FC<{
     ) : null;
 
   const handleStatusChange = (completed: boolean, e: React.MouseEvent<HTMLButtonElement>) => {
+    if (readOnly) return;
     if (task.completed === completed) {
       if (!completed) onReflectReason(task);
       return;
@@ -275,6 +282,7 @@ const TaskRow: React.FC<{
           <button
             type="button"
             onClick={() => setMoreActionsOpen((open) => !open)}
+            disabled={readOnly}
             aria-label={`More actions for ${task.title}`}
             aria-expanded={moreActionsOpen}
             aria-controls={`task-actions-${task.id}`}
@@ -312,6 +320,7 @@ const TaskRow: React.FC<{
             {reminderControl}
             <button
               type="button"
+              disabled={readOnly}
               onClick={() => onEdit(task)}
               title="Edit task"
               aria-label={`Edit ${task.title}`}
@@ -322,6 +331,7 @@ const TaskRow: React.FC<{
             {!task.completed ? (
               <button
                 type="button"
+                disabled={readOnly}
                 onClick={() => onFocus(task.id)}
                 title="Focus on this task"
                 aria-label={`Start Focus Mode for ${task.title}`}
@@ -332,6 +342,7 @@ const TaskRow: React.FC<{
             ) : null}
             <button
               type="button"
+              disabled={readOnly}
               onClick={() => onDelete(task.id)}
               title="Release task"
               aria-label={`Remove ${task.title}`}
@@ -346,6 +357,7 @@ const TaskRow: React.FC<{
       <div role="cell" className="relative z-10 flex justify-center">
           <motion.button
             type="button"
+            disabled={readOnly}
             whileTap={{ scale: 0.9 }}
             transition={SPRING_TACTILE}
             onClick={(event) => handleStatusChange(true, event)}
@@ -366,6 +378,7 @@ const TaskRow: React.FC<{
       <div role="cell" className="relative z-10 flex justify-center">
           <motion.button
             type="button"
+            disabled={readOnly}
             whileTap={{ scale: 0.9 }}
             transition={SPRING_TACTILE}
             onClick={(event) => handleStatusChange(false, event)}
@@ -392,6 +405,7 @@ const TaskRow: React.FC<{
             {reminderControl}
             <button
               type="button"
+              disabled={readOnly}
               onClick={() => onEdit(task)}
               title="Edit task"
               aria-label={`Edit ${task.title}`}
@@ -402,6 +416,7 @@ const TaskRow: React.FC<{
             {!task.completed ? (
               <button
                 type="button"
+                disabled={readOnly}
                 onClick={() => onFocus(task.id)}
                 title="Focus on this task"
                 aria-label={`Start Focus Mode for ${task.title}`}
@@ -412,6 +427,7 @@ const TaskRow: React.FC<{
             ) : null}
             <button
               type="button"
+              disabled={readOnly}
               onClick={() => onDelete(task.id)}
               title="Release task"
               aria-label={`Remove ${task.title}`}
@@ -514,8 +530,73 @@ export const TodayPage: React.FC = () => {
   const daysInThisMonth = getDaysInMonth(new Date());
   const todayISO = format(new Date(), 'yyyy-MM-dd');
   const currentMonthKey = format(new Date(), 'yyyy-MM');
+  const [selectedTaskDateISO, setSelectedTaskDateISO] = React.useState(todayISO);
+  const [calendarMonth, setCalendarMonth] = React.useState(() =>
+    startOfMonth(new Date())
+  );
+  const [dateCalendarExpanded, setDateCalendarExpanded] = React.useState(false);
+  const datePickerPointersRef = React.useRef(
+    new Map<number, { x: number; y: number }>()
+  );
+  const pinchStartDistanceRef = React.useRef<number | null>(null);
+  const selectedTaskDate = parseISO(selectedTaskDateISO);
+  const calendarGridStart = startOfWeek(startOfMonth(calendarMonth), {
+    weekStartsOn: 1,
+  });
+  const calendarDays = React.useMemo(
+    () => Array.from({ length: 42 }, (_, index) => addDays(calendarGridStart, index)),
+    [calendarGridStart]
+  );
   const moodStorageKey = `bloomday-mood-checkin:${cloudUserId ?? 'device'}`;
   const moodHandledKey = `${cloudUserId ?? 'device'}:${todayISO}`;
+
+  React.useEffect(() => {
+    setSelectedTaskDateISO(todayISO);
+    setCalendarMonth(startOfMonth(parseISO(todayISO)));
+  }, [todayISO]);
+
+  const selectTaskDate = (date: Date) => {
+    const dateISO = format(date, 'yyyy-MM-dd');
+    setSelectedTaskDateISO(dateISO);
+    setCalendarMonth(startOfMonth(date));
+    setDateCalendarExpanded(false);
+  };
+
+  const handleDatePickerPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'touch') return;
+    datePickerPointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    if (datePickerPointersRef.current.size === 2) {
+      const [first, second] = Array.from(datePickerPointersRef.current.values());
+      pinchStartDistanceRef.current = Math.hypot(first.x - second.x, first.y - second.y);
+    }
+  };
+
+  const handleDatePickerPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'touch' || !datePickerPointersRef.current.has(event.pointerId)) {
+      return;
+    }
+    datePickerPointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    if (datePickerPointersRef.current.size !== 2 || pinchStartDistanceRef.current === null) {
+      return;
+    }
+    const [first, second] = Array.from(datePickerPointersRef.current.values());
+    const distance = Math.hypot(first.x - second.x, first.y - second.y);
+    if (Math.abs(distance - pinchStartDistanceRef.current) > 40) {
+      setDateCalendarExpanded(true);
+      pinchStartDistanceRef.current = null;
+    }
+  };
+
+  const handleDatePickerPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    datePickerPointersRef.current.delete(event.pointerId);
+    if (datePickerPointersRef.current.size < 2) pinchStartDistanceRef.current = null;
+  };
 
   React.useEffect(() => {
     const phoneQuery = window.matchMedia('(max-width: 639px)');
@@ -557,9 +638,24 @@ export const TodayPage: React.FC = () => {
     setMoodCheckInOpen(true);
   }, [cloudUserId, isPhoneViewport, moodHandledKey, moodStorageKey, todayISO]);
   const todayTasks = React.useMemo(
-    () => tasks.filter((task) => !task.dueDate || task.dueDate <= todayISO),
+    () => tasks.filter((task) => task.dueDate === todayISO),
     [tasks, todayISO]
   );
+  const selectedTasks = React.useMemo(
+    () =>
+      tasks
+        .filter((task) => task.dueDate === selectedTaskDateISO)
+        .map((task) => ({
+          ...task,
+          completed:
+            selectedTaskDateISO === todayISO
+              ? task.completed
+              : (task.completedDates ?? []).includes(selectedTaskDateISO),
+        })),
+    [selectedTaskDateISO, tasks, todayISO]
+  );
+  const selectedUncompletedTasks = selectedTasks.filter((task) => !task.completed);
+  const isViewingTaskHistory = selectedTaskDateISO !== todayISO;
 
   // Holistic Daily Harmony Completion Calculation
   const completedTasks = todayTasks.filter((t) => t.completed).length;
@@ -589,10 +685,10 @@ export const TodayPage: React.FC = () => {
     todayEvents[0];
 
   const filteredTasks = React.useMemo(() => {
-    if (taskFilter === 'all') return todayTasks;
-    if (taskFilter === 'essential') return todayTasks.filter((t) => t.essential);
-    return todayTasks.filter((t) => t.category === taskFilter);
-  }, [todayTasks, taskFilter]);
+    if (taskFilter === 'all') return selectedTasks;
+    if (taskFilter === 'essential') return selectedTasks.filter((t) => t.essential);
+    return selectedTasks.filter((t) => t.category === taskFilter);
+  }, [selectedTasks, taskFilter]);
 
   const nextEssentialTask =
     todayTasks.find((t) => !t.completed && t.essential) ?? todayTasks.find((t) => !t.completed);
@@ -611,6 +707,7 @@ export const TodayPage: React.FC = () => {
       category: newTaskCategory,
       essential: newTaskEssential,
       durationMin: newTaskDuration,
+      dueDate: selectedTaskDateISO,
       timeHint: newTaskTimeHint.trim() || (hasReminder ? newTaskReminderTime : 'Today'),
       reminderEnabled: hasReminder,
       reminderTime: hasReminder ? newTaskReminderTime : undefined,
@@ -671,7 +768,7 @@ export const TodayPage: React.FC = () => {
 
     return tasks
       .filter((t) => {
-        const taskDateStr = t.createdAt || todayISO;
+        const taskDateStr = t.dueDate || t.createdAt || todayISO;
         return isInAnalysisPeriod(taskDateStr);
       })
       .map((task) => ({
@@ -716,7 +813,7 @@ export const TodayPage: React.FC = () => {
     const escapeCsv = (val: string) => `"${(val || '').replace(/"/g, '""')}"`;
     const taskRows = analysisTasks.map((t) => [
       escapeCsv('Task'),
-      escapeCsv(t.createdAt || todayISO),
+      escapeCsv(t.dueDate || t.createdAt || todayISO),
       escapeCsv(t.title),
       escapeCsv(t.purpose || '—'),
       escapeCsv(CATEGORY_META[t.category]?.label || t.category),
@@ -771,7 +868,7 @@ export const TodayPage: React.FC = () => {
       .map(
         (t) => `
         <tr>
-          <td>${esc(t.createdAt || todayISO)}</td>
+          <td>${esc(t.dueDate || t.createdAt || todayISO)}</td>
           <td><strong>${esc(t.title)}</strong></td>
           <td>${esc(t.purpose || '—')}</td>
           <td>${esc(CATEGORY_META[t.category]?.label || t.category)}</td>
@@ -1250,10 +1347,145 @@ export const TodayPage: React.FC = () => {
           <OrganicCard className="space-y-5">
             <div className="flex flex-col gap-3.5">
               <div className="space-y-1">
-                <h2 className="font-serif text-xl font-medium text-ink-900">What Matters Today</h2>
+                <h2 className="font-serif text-xl font-medium text-ink-900">
+                  {isViewingTaskHistory
+                    ? `Tasks from ${format(selectedTaskDate, 'MMMM d')}`
+                    : 'What Matters Today'}
+                </h2>
                 <p className="text-xs text-ink-500">
-                  Anchor every task with a clear purpose, set reminders, or download analysis
+                  {isViewingTaskHistory
+                    ? 'Your plans from this day, kept separate from today.'
+                    : 'Anchor every task with a clear purpose, set reminders, or download analysis'}
                 </p>
+              </div>
+              <div
+                className="space-y-2"
+                onPointerDown={handleDatePickerPointerDown}
+                onPointerMove={handleDatePickerPointerMove}
+                onPointerUp={handleDatePickerPointerEnd}
+                onPointerCancel={handleDatePickerPointerEnd}
+                style={{ touchAction: 'pan-y' }}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => selectTaskDate(addDays(selectedTaskDate, -1))}
+                    aria-label="Show previous day’s tasks"
+                    title="Previous day"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-subtle bg-canvas-card text-ink-600 transition-colors hover:border-sage-400 hover:text-sage-700 bloom-focus"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateCalendarExpanded((expanded) => !expanded)}
+                    aria-expanded={dateCalendarExpanded}
+                    aria-controls="task-date-calendar"
+                    aria-label={`Choose task date, currently ${format(
+                      selectedTaskDate,
+                      'EEEE, MMMM d, yyyy'
+                    )}`}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-canvas-card px-3.5 text-xs font-medium text-ink-700 transition-colors hover:border-sage-400 hover:text-sage-700 bloom-focus"
+                  >
+                    <CalendarDays className="h-4 w-4 text-sage-600" aria-hidden="true" />
+                    {selectedTaskDateISO === todayISO
+                      ? `Today · ${format(selectedTaskDate, 'MMM d')}`
+                      : format(selectedTaskDate, 'EEE, MMM d, yyyy')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectTaskDate(addDays(selectedTaskDate, 1))}
+                    aria-label="Show next day’s tasks"
+                    title="Next day"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-subtle bg-canvas-card text-ink-600 transition-colors hover:border-sage-400 hover:text-sage-700 bloom-focus"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  {selectedTaskDateISO !== todayISO ? (
+                    <button
+                      type="button"
+                      onClick={() => selectTaskDate(parseISO(todayISO))}
+                      className="inline-flex min-h-11 items-center rounded-full bg-sage-100 px-3.5 text-xs font-medium text-sage-700 transition-colors hover:bg-sage-200 bloom-focus"
+                    >
+                      Back to today
+                    </button>
+                  ) : null}
+                  <span className="text-[11px] text-ink-500 sm:hidden">
+                    Pinch to open calendar
+                  </span>
+                </div>
+                <AnimatePresence initial={false}>
+                  {dateCalendarExpanded ? (
+                    <motion.div
+                      id="task-date-calendar"
+                      initial={{ opacity: 0, height: 0, y: -4 }}
+                      animate={{ opacity: 1, height: 'auto', y: 0 }}
+                      exit={{ opacity: 0, height: 0, y: -4 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="rounded-organic-md border border-border-subtle bg-canvas-subtle/55 p-3">
+                        <div className="mb-2 flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => setCalendarMonth((month) => addMonths(month, -1))}
+                            aria-label="Previous month"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-600 transition-colors hover:bg-canvas-card bloom-focus"
+                          >
+                            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                          <h3 className="font-serif text-base font-medium text-ink-900">
+                            {format(calendarMonth, 'MMMM yyyy')}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setCalendarMonth((month) => addMonths(month, 1))}
+                            aria-label="Next month"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-600 transition-colors hover:bg-canvas-card bloom-focus"
+                          >
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-medium uppercase text-ink-500">
+                          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+                            <span key={day} className="py-1">
+                              {day}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-7 gap-1">
+                          {calendarDays.map((day) => {
+                            const dateISO = format(day, 'yyyy-MM-dd');
+                            const isSelected = dateISO === selectedTaskDateISO;
+                            const isToday = dateISO === todayISO;
+                            const isCurrentMonth =
+                              format(day, 'yyyy-MM') === format(calendarMonth, 'yyyy-MM');
+                            return (
+                              <button
+                                key={dateISO}
+                                type="button"
+                                onClick={() => selectTaskDate(day)}
+                                aria-label={format(day, 'EEEE, MMMM d, yyyy')}
+                                aria-pressed={isSelected}
+                                className={cn(
+                                  'h-11 min-w-0 rounded-full text-xs font-medium transition-colors bloom-focus',
+                                  isSelected
+                                    ? 'bg-sage-600 text-white'
+                                    : isToday
+                                      ? 'border border-sage-500 text-sage-700 hover:bg-sage-100'
+                                      : isCurrentMonth
+                                        ? 'text-ink-700 hover:bg-canvas-card'
+                                        : 'text-ink-400 hover:bg-canvas-card/70'
+                                )}
+                              >
+                                {format(day, 'd')}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -1263,22 +1495,25 @@ export const TodayPage: React.FC = () => {
                 >
                   <Download className="h-3.5 w-3.5 text-sage-600" /> Download Analysis
                 </button>
-                {uncompletedTasks.length > 0 ? (
+                {!isViewingTaskHistory && selectedUncompletedTasks.length > 0 ? (
                   <button
                     type="button"
                     onClick={() => {
                       const nextToReflect =
-                        uncompletedTasks.find((t) => !t.unfinishedReason) ?? uncompletedTasks[0];
+                        selectedUncompletedTasks.find((t) => !t.unfinishedReason) ??
+                        selectedUncompletedTasks[0];
                       if (nextToReflect) handleOpenReflection(nextToReflect);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full border border-peach-300/70 bg-peach-50/80 px-3.5 py-1.5 text-xs font-medium text-peach-600 hover:bg-peach-100/80 transition-colors cursor-pointer bloom-focus"
                   >
                     <MoonStar className="h-3.5 w-3.5" /> End-of-Day Reflection
                   </button>
-                ) : todayTasks.length > 0 ? (
+                ) : !isViewingTaskHistory && selectedTasks.length > 0 ? (
                   <PebbleBadge tone="sage">
                     <Heart className="h-3 w-3" /> All tended!
                   </PebbleBadge>
+                ) : isViewingTaskHistory ? (
+                  <PebbleBadge tone="lavender">Previous day · read only</PebbleBadge>
                 ) : null}
               </div>
             </div>
@@ -1342,7 +1577,7 @@ export const TodayPage: React.FC = () => {
                     <Input
                       value={newTaskPurpose}
                       onChange={(e) => setNewTaskPurpose(e.target.value)}
-                      placeholder="Purpose — why does this matter to you today?"
+                        placeholder={`Purpose — why does this matter to you ${isViewingTaskHistory ? 'that day' : 'today'}?`}
                       aria-label="Task purpose"
                       className="h-9 text-xs bg-canvas-card"
                     />
@@ -1427,7 +1662,7 @@ export const TodayPage: React.FC = () => {
             {filteredTasks.length > 0 ? (
               <div
                 role="table"
-                aria-label="Today's tasks"
+                aria-label={`Tasks for ${format(selectedTaskDate, 'MMMM d, yyyy')}`}
                 className="overflow-hidden rounded-organic-md border border-border-subtle bg-canvas-card"
               >
                 <div
@@ -1455,14 +1690,19 @@ export const TodayPage: React.FC = () => {
                       onSetReminder={handleSetTaskReminder}
                       onEdit={openTaskEditor}
                       onDelete={deleteTask}
+                      readOnly={isViewingTaskHistory}
                     />
                   ))}
                 </AnimatePresence>
               </div>
             ) : (
               <EmptySanctuary
-                title="Quiet clearing"
-                description="Nothing demands your energy in this filter right now. Enjoy the stillness or plant a purposeful step."
+                title={isViewingTaskHistory ? 'No tasks saved for this day' : 'Quiet clearing'}
+                description={
+                  isViewingTaskHistory
+                    ? 'Choose another date to revisit its tasks, or add a task to this day.'
+                    : 'Nothing demands your energy in this filter right now. Enjoy the stillness or plant a purposeful step.'
+                }
               />
             )}
           </OrganicCard>

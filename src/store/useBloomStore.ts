@@ -599,6 +599,18 @@ const getPreviousLocalDateKey = () => {
   return getLocalDateKey(yesterday);
 };
 
+export const normalizeTaskDates = (tasks: BloomTask[]) => {
+  const fallbackDate = getPreviousLocalDateKey();
+  return tasks.map((task) => {
+    const dueDate = task.dueDate ?? task.createdAt ?? fallbackDate;
+    return {
+      ...task,
+      dueDate,
+      completedDates: task.completedDates ?? (task.completed ? [dueDate] : []),
+    };
+  });
+};
+
 const getDateOrdinal = (dateKey: string) => {
   const [year, month, day] = dateKey.split('-').map(Number);
   return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
@@ -1752,17 +1764,19 @@ export const useBloomStore = create<BloomState>()(
         const yyyy = now.getFullYear();
         const mm = String(now.getMonth() + 1).padStart(2, '0');
         const dd = String(now.getDate()).padStart(2, '0');
+        const today = `${yyyy}-${mm}-${dd}`;
         const newTask: BloomTask = {
           ...task,
           id: `t-${Date.now()}`,
-          createdAt: task.createdAt || `${yyyy}-${mm}-${dd}`,
+          dueDate: task.dueDate ?? today,
+          createdAt: task.createdAt || today,
           completed: false,
           completedDates: task.completedDates ?? [],
           xp: task.essential ? 35 : 20,
         };
         set((s) => ({ tasks: [newTask, ...s.tasks] }));
         get().pushToast({
-          title: 'Added to today’s garden',
+          title: newTask.dueDate === today ? 'Added to today’s garden' : 'Added to your selected day',
           subtitle: newTask.reminderEnabled && newTask.reminderTime
             ? `${newTask.title} · Reminder at ${newTask.reminderTime}`
             : newTask.title,
@@ -2502,7 +2516,7 @@ export const useBloomStore = create<BloomState>()(
     },
     {
       name: 'bloomday-sanctuary-v1',
-      version: 9,
+      version: 10,
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState as Record<string, unknown>) || {};
         if (version < 4) {
@@ -2644,6 +2658,9 @@ export const useBloomStore = create<BloomState>()(
                 task.completedDates ?? (task.completed ? [previousDate] : []),
             }));
           }
+        }
+        if (version < 10 && Array.isArray(state.tasks)) {
+          state.tasks = normalizeTaskDates(state.tasks as BloomTask[]);
         }
         return state;
       },
